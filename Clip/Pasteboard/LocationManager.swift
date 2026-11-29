@@ -74,14 +74,7 @@ class LocationManager: NSObject, ObservableObject
         self.locationManager.pausesLocationUpdatesAutomatically = false
         self.locationManager.allowsBackgroundLocationUpdates = true
         
-        if #available(iOS 14.0, *)
-        {
-            self.locationManager.desiredAccuracy = kCLLocationAccuracyReduced
-        }
-        else
-        {
-            self.locationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
-        }
+        self.locationManager.desiredAccuracy = kCLLocationAccuracyReduced
         
         super.init()
         
@@ -96,13 +89,17 @@ class LocationManager: NSObject, ObservableObject
         case .failure, nil: break
         }
         
-        if CLLocationManager.authorizationStatus() == .notDetermined || CLLocationManager.authorizationStatus() == .authorizedWhenInUse
+        switch self.locationManager.authorizationStatus
         {
+        case .notDetermined, .authorizedWhenInUse:
             self.locationManager.requestAlwaysAuthorization()
-            return
+        case .authorizedAlways:
+            self.locationManager.startUpdatingLocation()
+        case .denied, .restricted:
+            self.status = .failure(Error.requiresAlwaysAuthorization)
+        @unknown default:
+            self.status = .failure(Error.requiresAlwaysAuthorization)
         }
-        
-        self.locationManager.startUpdatingLocation()
     }
     
     func stop()
@@ -132,9 +129,9 @@ private extension LocationManager
 
 extension LocationManager: CLLocationManagerDelegate
 {
-    func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus)
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager)
     {
-        switch status
+        switch manager.authorizationStatus
         {
         case .notDetermined: break
         case .restricted, .denied, .authorizedWhenInUse: self.status = .failure(Error.requiresAlwaysAuthorization)

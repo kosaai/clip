@@ -7,7 +7,6 @@
 //
 
 import CoreData
-import MobileCoreServices
 import CoreLocation
 
 private extension PasteboardItemRepresentation.RepresentationType

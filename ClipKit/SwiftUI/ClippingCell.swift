@@ -8,7 +8,6 @@
 
 import SwiftUI
 import CoreData
-import MobileCoreServices
 
 private extension Formatter
 {

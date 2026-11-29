@@ -23,19 +23,16 @@ public extension UIDevice
 {
     var feedbackSupportLevel: FeedbackSupportLevel
     {
-        guard let rawValue = self.value(forKey: "_feedbackSupportLevel") as? Int else { return .unsupported }
-        
-        let feedbackSupportLevel = FeedbackSupportLevel(rawValue: rawValue)
-        return feedbackSupportLevel ?? .feedbackGenerator // We'll assume raw values greater than 2 still support UIFeedbackGenerator ¯\_(ツ)_/¯
+        return self.userInterfaceIdiom == .phone ? .feedbackGenerator : .unsupported
     }
     
     var isVibrationSupported: Bool {
-        #if (arch(i386) || arch(x86_64))
+        #if targetEnvironment(simulator)
             // Return false for iOS simulator
             return false
         #else
             // All iPhones support some form of vibration, and potentially future non-iPhone devices will support taptic feedback
-            return (self.model.hasPrefix("iPhone")) || self.feedbackSupportLevel != .unsupported
+            return self.feedbackSupportLevel != .unsupported
         #endif
     }
     
@@ -46,7 +43,7 @@ public extension UIDevice
         switch self.feedbackSupportLevel
         {
         case .unsupported: break
-        case .basic, .feedbackGenerator: AudioServicesPlaySystemSound(1519) // "peek" vibration
+        case .basic, .feedbackGenerator: AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
         }
     }
 }

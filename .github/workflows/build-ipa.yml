@@ -9,15 +9,23 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Verify Xcode and Roxas revision
+        run: |
+          set -euo pipefail
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version
+          test "$(xcodebuild -version | head -n 1)" = "Xcode 27.1"
+          test "$(git -C Dependencies/Roxas rev-parse HEAD)" = "$(git rev-parse HEAD:Dependencies/Roxas)"
 
       - name: List schemes
         run: |
@@ -25,6 +33,7 @@ jobs:
 
       - name: Build unsigned app
         run: |
+          set -euo pipefail
           xcodebuild \
             -project Clip.xcodeproj \
             -scheme Clip \
@@ -32,8 +41,9 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log
 
       - name: Package IPA
         run: |
@@ -49,3 +59,11 @@ jobs:
           name: Clip-unsigned-IPA
           path: Clip-unsigned.ipa
           if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Clip-build-log
+          path: build.log
+          if-no-files-found: ignore

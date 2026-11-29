@@ -8,7 +8,7 @@
 
 import UIKit
 import CoreData
-import MobileCoreServices
+import UniformTypeIdentifiers
 
 extension PasteboardItemRepresentation
 {
@@ -82,8 +82,8 @@ public class PasteboardItemRepresentation: NSManagedObject
         
         let dispatchGroup = DispatchGroup()
         
-        let supportedTextUTIs = [kUTTypeUTF8PlainText, kUTTypePlainText, kUTTypeText]
-        if let uti = supportedTextUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0 as String) }), itemProvider.canLoadObject(ofClass: NSString.self)
+        let supportedTextUTIs = [UTType.utf8PlainText, UTType.plainText, UTType.text]
+        if let uti = supportedTextUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0.identifier) }), itemProvider.canLoadObject(ofClass: NSString.self)
         {
             dispatchGroup.enter()
             
@@ -93,7 +93,7 @@ public class PasteboardItemRepresentation: NSManagedObject
                     {
                     case .failure(let error): print(error)
                     case .success(let text):
-                        let representation = PasteboardItemRepresentation(uti: uti as String, text: text as! String, context: context)
+                        let representation = PasteboardItemRepresentation(uti: uti.identifier, text: text as! String, context: context)
                         representations.append(representation)
                     }
                     
@@ -102,18 +102,18 @@ public class PasteboardItemRepresentation: NSManagedObject
             }
         }
         
-        let supportedAttributedTextUTIs = [kUTTypeRTF, kUTTypeHTML, kUTTypeFlatRTFD, kUTTypeRTFD]
-        if let uti = supportedAttributedTextUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0 as String) }), itemProvider.canLoadObject(ofClass: NSAttributedString.self)
+        let supportedAttributedTextUTIs = [UTType.rtf, UTType.html, UTType.flatRTFD, UTType.rtfd]
+        if let uti = supportedAttributedTextUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0.identifier) }), itemProvider.canLoadObject(ofClass: NSAttributedString.self)
         {
             dispatchGroup.enter()
             
-            itemProvider.loadDataRepresentation(forTypeIdentifier: uti as String) { (data, error) in
+            itemProvider.loadDataRepresentation(forTypeIdentifier: uti.identifier) { (data, error) in
                 context.perform {
                     switch Result(data, error)
                     {
                     case .failure(let error): print(error)
                     case .success(let data):
-                        let representation = PasteboardItemRepresentation(uti: uti as String, data: data, type: .attributedText, context: context)
+                        let representation = PasteboardItemRepresentation(uti: uti.identifier, data: data, type: .attributedText, context: context)
                         representations.append(representation)
                     }
                     
@@ -122,12 +122,12 @@ public class PasteboardItemRepresentation: NSManagedObject
             }
         }
         
-        let supportedImageUTIs = [kUTTypePNG, kUTTypeJPEG, kUTTypeImage]
-        if let uti = supportedImageUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0 as String) }), itemProvider.canLoadObject(ofClass: UIImage.self)
+        let supportedImageUTIs = [UTType.png, UTType.jpeg, UTType.image]
+        if let uti = supportedImageUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0.identifier) }), itemProvider.canLoadObject(ofClass: UIImage.self)
         {
             dispatchGroup.enter()
             
-            itemProvider.loadDataRepresentation(forTypeIdentifier: uti as String) { (data, error) in
+            itemProvider.loadDataRepresentation(forTypeIdentifier: uti.identifier) { (data, error) in
                 context.perform {
                     switch Result(data, error)
                     {
@@ -135,7 +135,7 @@ public class PasteboardItemRepresentation: NSManagedObject
                     case .success(let data):
                         guard data.count <= UserDefaults.shared.maximumClippingSize else { break }
                         
-                        let representation = PasteboardItemRepresentation(uti: uti as String, data: data, type: .image, context: context)
+                        let representation = PasteboardItemRepresentation(uti: uti.identifier, data: data, type: .image, context: context)
                         representations.append(representation)
                     }
                     
@@ -144,8 +144,8 @@ public class PasteboardItemRepresentation: NSManagedObject
             }
         }
         
-        let supportedURLUTIs = [kUTTypeFileURL, kUTTypeURL]
-        if let uti = supportedURLUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0 as String) }), itemProvider.canLoadObject(ofClass: NSURL.self)
+        let supportedURLUTIs = [UTType.fileURL, UTType.url]
+        if let uti = supportedURLUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0.identifier) }), itemProvider.canLoadObject(ofClass: NSURL.self)
         {
             dispatchGroup.enter()
             
@@ -160,7 +160,7 @@ public class PasteboardItemRepresentation: NSManagedObject
                     case .failure(let error): print("Failed to load URL.", error)
                         
                     case .success(let url):
-                        let representation = PasteboardItemRepresentation(uti: uti as String, url: url as! URL, context: context)
+                        let representation = PasteboardItemRepresentation(uti: uti.identifier, url: url as! URL, context: context)
                         representations.append(representation)
                     }
                     
@@ -240,14 +240,13 @@ public extension PasteboardItemRepresentation
     var attributedStringValue: NSAttributedString? {
         let type: NSAttributedString.DocumentType
         
-        switch self.uti
+        guard let contentType = UTType(self.uti) else { return nil }
+        switch contentType
         {
-        case let uti as CFString where UTTypeConformsTo(uti, kUTTypeRTF): type = .rtf
-        case let uti as CFString where UTTypeConformsTo(uti, kUTTypeHTML): type = .html
-            
-        case let uti as CFString where UTTypeConformsTo(uti, kUTTypeRTFD): type = .rtfd
-        case let uti as CFString where UTTypeConformsTo(uti, kUTTypeFlatRTFD): type = .rtfd
-            
+        case let uti where uti.conforms(to: .rtf): type = .rtf
+        case let uti where uti.conforms(to: .html): type = .html
+        case let uti where uti.conforms(to: .rtfd): type = .rtfd
+        case let uti where uti.conforms(to: .flatRTFD): type = .rtfd
         default: return nil
         }
         
