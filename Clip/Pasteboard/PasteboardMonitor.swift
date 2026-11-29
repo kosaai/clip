@@ -17,46 +17,68 @@ import Roxas
 
 private let PasteboardMonitorDidChangePasteboard: @convention(c) (CFNotificationCenter?, UnsafeMutableRawPointer?, CFNotificationName?, UnsafeRawPointer?, CFDictionary?) -> Void =
 { (center, observer, name, object, userInfo) in
-    ApplicationMonitor.shared.pasteboardMonitor.didChangePasteboard()
+    DispatchQueue.main.async { ApplicationMonitor.shared.pasteboardMonitor.didChangePasteboard() }
 }
 
 private let PasteboardMonitorIgnoreNextPasteboardChange: @convention(c) (CFNotificationCenter?, UnsafeMutableRawPointer?, CFNotificationName?, UnsafeRawPointer?, CFDictionary?) -> Void =
 { (center, observer, name, object, userInfo) in
-    ApplicationMonitor.shared.pasteboardMonitor.ignoreNextPasteboardChange = true
+    DispatchQueue.main.async { ApplicationMonitor.shared.pasteboardMonitor.ignoreNextChange() }
 }
 
 class PasteboardMonitor
 {
     private(set) var isStarted = false
-    fileprivate var ignoreNextPasteboardChange = false
-    
-    private let feedbackGenerator = UINotificationFeedbackGenerator()
+    private(set) var supportsBackgroundMonitoring = false
+    private var ignoreUntil: TimeInterval = 0
+    private var lastEvent: TimeInterval = -.infinity
+    private var lastForegroundChangeCount: Int?
+    private var notificationGeneration = 0
+
+    fileprivate func ignoreNextChange()
+    {
+        self.ignoreUntil = ProcessInfo.processInfo.systemUptime + 0.75
+    }
 }
 
 extension PasteboardMonitor
 {
     func start(completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
-        guard !self.isStarted else { return }
+        guard !self.isStarted else {
+            if self.supportsBackgroundMonitoring {
+                completionHandler(.success(()))
+            } else {
+                completionHandler(.failure(self.backgroundUnavailableError))
+            }
+            return
+        }
         self.isStarted = true
                 
-        if self.registerForNotifications() {
+        self.supportsBackgroundMonitoring = self.registerForNotifications()
+        if self.supportsBackgroundMonitoring {
             completionHandler(.success(()))
         } else {
-            completionHandler(.failure(NSError(domain: "Clip.PasteboardMonitor", code: 1, userInfo: [NSLocalizedDescriptionKey: "Background clipboard monitoring is unavailable on this system. Foreground clipboard monitoring remains available."])))
+            completionHandler(.failure(self.backgroundUnavailableError))
         }
     }
 }
 
 private extension PasteboardMonitor
 {
+    var backgroundUnavailableError: NSError {
+        return NSError(domain: "Clip.PasteboardMonitor", code: 1, userInfo: [NSLocalizedDescriptionKey: "Background clipboard monitoring is unavailable on this system. Foreground clipboard monitoring remains available."])
+    }
+
     func registerForNotifications() -> Bool
     {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, PasteboardMonitorDidChangePasteboard, CFNotificationName.didChangePasteboard.rawValue, nil, .deliverImmediately)
         CFNotificationCenterAddObserver(center, nil, PasteboardMonitorIgnoreNextPasteboardChange, CFNotificationName.ignoreNextPasteboardChange.rawValue, nil, .deliverImmediately)
         
-        #if !targetEnvironment(simulator)
+        NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: UIPasteboard.changedNotification, object: nil)
+        #if targetEnvironment(simulator)
+        return false
+        #else
         let beginListeningSelector = ["Notifications", "Change", "Pasteboard", "To", "Listening", "begin"].reversed().joined()
         
         let className = ["Connection", "Server", "PB"].reversed().joined()
@@ -65,56 +87,74 @@ private extension PasteboardMonitor
         guard let connectionClass = NSClassFromString(className),
               class_getClassMethod(connectionClass, selector) != nil else {
             NSLog("Clip: original clipboard monitoring API unavailable.")
-            NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: UIPasteboard.changedNotification, object: nil)
             return false
         }
         let connection = connectionClass as AnyObject
         _ = connection.perform(selector)
-        #endif
         
         let changedNotification = ["changed", "pasteboard", "apple", "com"].reversed().joined(separator: ".")
         NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: Notification.Name(changedNotification), object: nil)
         return true
+        #endif
     }
     
     @objc func pasteboardDidUpdate()
     {
-        guard !self.ignoreNextPasteboardChange else {
-            self.ignoreNextPasteboardChange = false
-            return
-        }
-        
+        // Notification callbacks can arrive on different threads. Serialize UI,
+        // deduplication and asynchronous notification authorization on main.
         DispatchQueue.main.async {
+            let now = ProcessInfo.processInfo.systemUptime
+            if now < self.ignoreUntil { return }
+
             if UIApplication.shared.applicationState != .background
             {
-                // Don't present notifications for items copied from within Clip.
                 guard !UIPasteboard.general.contains(pasteboardTypes: [UTI.clipping]) else { return }
+                let count = UIPasteboard.general.changeCount
+                guard self.lastForegroundChangeCount != count else { return }
+                self.lastForegroundChangeCount = count
             }
-            
-            UNUserNotificationCenter.current().getNotificationSettings { (settings) in
-                if settings.soundSetting == .enabled
-                {
-                    UIDevice.current.vibrate()
-                }
-            }            
-            
-            let content = UNMutableNotificationContent()
-            content.categoryIdentifier = UNNotificationCategory.clipboardReaderIdentifier
-            content.title = NSLocalizedString("Clipboard Changed", comment: "")
-            content.body = NSLocalizedString("Swipe down to save to Clip.", comment: "")
-            
-            if let location = ApplicationMonitor.shared.locationManager.location
+            else
             {
-                content.userInfo = [
-                    UNNotification.latitudeUserInfoKey: location.coordinate.latitude,
-                    UNNotification.longitudeUserInfoKey: location.coordinate.longitude
-                ]
+                // Background change events do not establish that pasteboard
+                // contents are readable. Do not read the contents here.
+                guard now - self.lastEvent >= 0.35 else { return }
             }
-            
-            let request = UNNotificationRequest(identifier: "ClipboardChanged", content: content, trigger: nil)
-            UNUserNotificationCenter.current().add(request) { (error) in
-                if let error = error {
-                    print(error)
+
+            self.lastEvent = now
+            self.notificationGeneration += 1
+            let generation = self.notificationGeneration
+            let center = UNUserNotificationCenter.current()
+            center.getNotificationSettings { settings in
+                DispatchQueue.main.async {
+                    guard generation == self.notificationGeneration else { return }
+                    guard settings.authorizationStatus == .authorized ||
+                          settings.authorizationStatus == .provisional ||
+                          settings.authorizationStatus == .ephemeral else { return }
+
+                    let content = UNMutableNotificationContent()
+                    content.categoryIdentifier = UNNotificationCategory.clipboardReaderIdentifier
+                    content.title = NSLocalizedString("Clipboard Changed", comment: "")
+                    content.body = NSLocalizedString("Expand to save the current clipboard to Clip.", comment: "")
+
+                    if let location = ApplicationMonitor.shared.locationManager.location
+                    {
+                        content.userInfo = [
+                            UNNotification.latitudeUserInfoKey: location.coordinate.latitude,
+                            UNNotification.longitudeUserInfoKey: location.coordinate.longitude
+                        ]
+                    }
+
+                    // One pending notification; don't expose clipboard text.
+                    center.removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
+                    let request = UNNotificationRequest(identifier: "ClipboardChanged", content: content, trigger: nil)
+                    center.add(request) { error in
+                        if let error = error {
+                            NSLog("Clip: notification failed: %@", error.localizedDescription)
+                        }
+                    }
+                    if settings.soundSetting == .enabled {
+                        UIDevice.current.vibrate()
+                    }
                 }
             }
         }
@@ -125,8 +165,10 @@ private extension PasteboardMonitor
 {
     func didChangePasteboard()
     {
+        self.notificationGeneration += 1
         DatabaseManager.shared.refresh()
-        
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["ClipboardChanged"])
+        center.removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
     }
 }

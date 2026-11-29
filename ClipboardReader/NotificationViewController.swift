@@ -20,6 +20,7 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
     
     private let preparationDispatchGroup = DispatchGroup()
     private var databaseError: Swift.Error?
+    private var isSaving = false
     
     required init?(coder: NSCoder)
     {
@@ -53,28 +54,27 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
             return
         }
         
-        if let error = self.databaseError
+        guard !self.isSaving else { return }
+        self.isSaving = true
+
+        let location: CLLocation?
+        if let latitude = notification.request.content.userInfo[UNNotification.latitudeUserInfoKey] as? Double,
+           let longitude = notification.request.content.userInfo[UNNotification.longitudeUserInfoKey] as? Double
         {
-            self.finish(.failure(error))
+            location = CLLocation(latitude: latitude, longitude: longitude)
         }
         else
         {
-            let location: CLLocation?
-            
-            if let latitude = notification.request.content.userInfo[UNNotification.latitudeUserInfoKey] as? Double,
-               let longitude = notification.request.content.userInfo[UNNotification.longitudeUserInfoKey] as? Double
-            {
-                location = CLLocation(latitude: latitude, longitude: longitude)
+            location = nil
+        }
+
+        self.preparationDispatchGroup.notify(queue: .main) {
+            if let error = self.databaseError {
+                self.finish(.failure(error))
+                return
             }
-            else
-            {
-                location = nil
-            }
-            
-            self.preparationDispatchGroup.notify(queue: .main) {
-                DatabaseManager.shared.savePasteboard(location: location) { (result) in
-                    self.finish(result)
-                }
+            DatabaseManager.shared.savePasteboard(location: location) { result in
+                self.finish(result)
             }
         }
     }

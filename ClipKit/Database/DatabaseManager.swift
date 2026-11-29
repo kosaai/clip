@@ -66,6 +66,8 @@ public class DatabaseManager
     
     private var prepareCompletionHandlers = [(Result<Void, Error>) -> Void]()
     private let dispatchQueue = DispatchQueue(label: "com.rileytestut.Clip.DatabaseManager")
+    private var pendingSaves: [() -> Void] = []
+    private var isSavingClipboard = false
     
     private var previousHistoryToken: NSPersistentHistoryToken? {
         set {
@@ -214,6 +216,27 @@ public extension DatabaseManager
 {
     func savePasteboard(location: CLLocation?, completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { self.savePasteboard(location: location, completionHandler: completionHandler) }
+            return
+        }
+        // Keep one asynchronous save in flight per process. The clipboard is
+        // sampled when each queued save starts, not when a notification arrived.
+        if self.isSavingClipboard {
+            self.pendingSaves.append { self.savePasteboard(location: location, completionHandler: completionHandler) }
+            return
+        }
+        self.isSavingClipboard = true
+        func finish(_ result: Result<Void, Error>) {
+            DispatchQueue.main.async {
+                self.isSavingClipboard = false
+                if !self.pendingSaves.isEmpty {
+                    let next = self.pendingSaves.removeFirst()
+                    next()
+                }
+                completionHandler(result)
+            }
+        }
         do
         {
             guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else { throw PasteboardError.databaseUnavailable }
@@ -226,14 +249,13 @@ public extension DatabaseManager
             guard let itemProvider = UIPasteboard.general.itemProviders.first else { throw PasteboardError.noItem }
             guard !itemProvider.registeredTypeIdentifiers.contains(UTI.clipping) else { throw PasteboardError.duplicateItem } // Ignore copies that we made from the app.
             
-            let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
+            let context = self.persistentContainer.newBackgroundContext()
             PasteboardItemRepresentation.representations(for: itemProvider, in: context) { (representations) in
                 do
                 {
                     guard let pasteboardItem = PasteboardItem(representations: representations, context: context) else { throw PasteboardError.noItem }
                     pasteboardItem.location = location
                     
-                    print(pasteboardItem)
                     
                     let fetchRequest = PasteboardItem.fetchRequest() as NSFetchRequest<PasteboardItem>
                     fetchRequest.predicate = NSPredicate(format: "%K == NO", #keyPath(PasteboardItem.isMarkedForDeletion))
@@ -261,21 +283,21 @@ public extension DatabaseManager
                     CFNotificationCenterPostNotification(center, .didChangePasteboard, nil, nil, true)
                     
                     DispatchQueue.main.async {
-                        completionHandler(.success(()))
+                        finish(.success(()))
                     }
                 }
                 catch
                 {
                     DispatchQueue.main.async {
                         print("Failed to handle pasteboard item.", error)
-                        completionHandler(.failure(error))
+                        finish(.failure(error))
                     }
                 }
             }
         }
         catch
         {
-            completionHandler(.failure(error))
+            finish(.failure(error))
         }
     }
 }

@@ -24,7 +24,7 @@ private extension CFNotificationName
 
 private let ReceivedApplicationState: @convention(c) (CFNotificationCenter?, UnsafeMutableRawPointer?, CFNotificationName?, UnsafeRawPointer?, CFDictionary?) -> Void =
 { (center, observer, name, object, userInfo) in
-    ApplicationMonitor.shared.receivedApplicationStateRequest()
+    DispatchQueue.main.async { ApplicationMonitor.shared.receivedApplicationStateRequest() }
 }
 
 class ApplicationMonitor
@@ -86,7 +86,8 @@ private extension ApplicationMonitor
         let request = UNNotificationRequest(identifier: UserNotification.appStoppedRunning.rawValue, content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request)
         
-        DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard self.isMonitoring else { return }
             // If app is still running at this point, we schedule another notification with same identifier.
             // This prevents the currently scheduled notification from displaying, and starts another countdown timer.
             self.scheduleApplicationQuitNotification()
@@ -96,6 +97,7 @@ private extension ApplicationMonitor
     func cancelApplicationQuitNotification()
     {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [UserNotification.appStoppedRunning.rawValue])
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [UserNotification.appStoppedRunning.rawValue])
     }
     
     func sendNotification(title: String, message: String)
@@ -116,6 +118,6 @@ private extension ApplicationMonitor
         guard UIApplication.shared.applicationState != .background else { return }
         
         let center = CFNotificationCenterGetDarwinNotifyCenter()
-        CFNotificationCenterPostNotification(center!, CFNotificationName(CFNotificationName.altstoreAppIsRunning.rawValue), nil, nil, true)
+        CFNotificationCenterPostNotification(center, CFNotificationName(CFNotificationName.altstoreAppIsRunning.rawValue), nil, nil, true)
     }
 }

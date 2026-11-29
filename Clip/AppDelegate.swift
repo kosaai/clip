@@ -8,6 +8,7 @@
 
 import UIKit
 import UserNotifications
+import CoreLocation
 
 import ClipKit
 import Roxas
@@ -89,13 +90,28 @@ extension AppDelegate: UNUserNotificationCenterDelegate
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void)
     {
         guard response.notification.request.content.categoryIdentifier == UNNotificationCategory.clipboardReaderIdentifier else { completionHandler(); return }
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { completionHandler(); return }
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              response.notification.request.content.userInfo[UNNotification.errorMessageUserInfoKey] == nil else { completionHandler(); return }
         
-        let location = ApplicationMonitor.shared.locationManager.location
-        
-        // Delay until next run loop so UIPasteboard no longer returns nil items due to being in background.
         DispatchQueue.main.async {
-            DatabaseManager.shared.savePasteboard(location: location) { (result) in
+            let location = ApplicationMonitor.shared.locationManager.location
+            DatabaseManager.shared.prepare { preparation in
+                DispatchQueue.main.async {
+                    switch preparation {
+                    case .failure(let error):
+                        NSLog("Clip: cannot save from notification: %@", error.localizedDescription)
+                        completionHandler()
+                    case .success:
+                        self.saveNotificationClipboard(location: location, completionHandler: completionHandler)
+                    }
+                }
+            }
+        }
+    }
+
+    private func saveNotificationClipboard(location: CLLocation?, completionHandler: @escaping () -> Void)
+    {
+        DatabaseManager.shared.savePasteboard(location: location) { (result) in
                 switch result
                 {
                 case .success: break
@@ -109,10 +125,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate
                     }
                 }
                 
-                print("Save clipboard with result:", result)
-                
                 completionHandler()
-            }
         }
     }
 }
