@@ -21,10 +21,8 @@ import Roxas
 public extension UserDefaults
 {
     static let shared: UserDefaults = {
-        guard let appGroup = Bundle.main.appGroups.first else { return .standard }
-        
-        let sharedUserDefaults = UserDefaults(suiteName: appGroup)!
-        return sharedUserDefaults
+        guard let appGroup = Bundle.main.accessibleAppGroup else { return .standard }
+        return UserDefaults(suiteName: appGroup) ?? .standard
     }()
     
     @NSManaged var historyLimit: HistoryLimit

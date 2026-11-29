@@ -34,9 +34,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         
         DatabaseManager.shared.prepare() { printError(from: $0, title: "Database Error:") }
         
-        ApplicationMonitor.shared.start()
-        
         self.registerForNotifications()
+        ApplicationMonitor.shared.start()
         
         return true
     }
@@ -89,8 +88,8 @@ extension AppDelegate: UNUserNotificationCenterDelegate
     
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void)
     {
-        guard response.notification.request.content.categoryIdentifier == UNNotificationCategory.clipboardReaderIdentifier else { return }
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        guard response.notification.request.content.categoryIdentifier == UNNotificationCategory.clipboardReaderIdentifier else { completionHandler(); return }
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { completionHandler(); return }
         
         let location = ApplicationMonitor.shared.locationManager.location
         

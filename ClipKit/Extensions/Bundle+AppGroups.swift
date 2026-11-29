@@ -14,4 +14,13 @@ public extension Bundle
         let appGroups = self.object(forInfoDictionaryKey: "ALTAppGroups") as? [String]
         return appGroups ?? []
     }
+
+    var accessibleAppGroup: String? {
+        return self.appGroups.first { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil }
+    }
+
+    var sharedAppGroupURL: URL? {
+        guard let group = self.accessibleAppGroup else { return nil }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+    }
 }

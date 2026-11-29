@@ -23,7 +23,7 @@ class KeyboardViewController: UIInputViewController
         
         if DatabaseManager.shared.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty
         {
-            if !self.hasFullAccess
+            if !self.hasFullAccess || Bundle.main.sharedAppGroupURL == nil
             {
                 // Use temporary in-memory store if we don't have full access.
                 let inMemoryStoreDescription = NSPersistentStoreDescription()

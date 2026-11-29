@@ -27,6 +27,10 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
         
         UserDefaults.shared.registerAppDefaults()
         
+        guard Bundle.main.sharedAppGroupURL != nil else {
+            self.databaseError = PasteboardError.sharedStorageUnavailable
+            return
+        }
         self.preparationDispatchGroup.enter()
 
         DatabaseManager.shared.persistentContainer.shouldAddStoresAsynchronously = true

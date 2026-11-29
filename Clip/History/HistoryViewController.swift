@@ -25,6 +25,7 @@ class HistoryViewController: UITableViewController
     private var navigationBarMaskView: UIView!
     private var navigationBarGradientView: GradientView!
     
+    private var didWarnAboutSharedStorage = false
     private var didAddInitialLayoutConstraints = false
     private var cachedHeights = [NSManagedObjectID: CGFloat]()
     
@@ -131,6 +132,12 @@ class HistoryViewController: UITableViewController
         super.viewDidAppear(animated)
         
         self.becomeFirstResponder()
+        if !self.didWarnAboutSharedStorage && Bundle.main.sharedAppGroupURL == nil && self.presentedViewController == nil {
+            self.didWarnAboutSharedStorage = true
+            let alert = UIAlertController(title: NSLocalizedString("Shared Storage Unavailable", comment: ""), message: NSLocalizedString("Clip can save locally, but the keyboard and notification extension require a correctly signed shared App Group. Existing shared history is not migrated.", comment: ""), preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: ""), style: .default))
+            self.present(alert, animated: true)
+        }
     }
     
     override func viewWillDisappear(_ animated: Bool)

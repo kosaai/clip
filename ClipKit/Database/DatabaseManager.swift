@@ -22,6 +22,8 @@ public enum PasteboardError: LocalizedError
     case unsupportedItem
     case noItem
     case duplicateItem
+    case databaseUnavailable
+    case sharedStorageUnavailable
     
     public var errorDescription: String? {
         switch self
@@ -30,6 +32,8 @@ public enum PasteboardError: LocalizedError
         case .unsupportedItem: return NSLocalizedString("Unsupported clipboard item.", comment: "")
         case .noItem: return NSLocalizedString("No clipboard item.", comment: "")
         case .duplicateItem: return NSLocalizedString("Duplicate item.", comment: "")
+        case .databaseUnavailable: return NSLocalizedString("Clipboard database is not ready.", comment: "")
+        case .sharedStorageUnavailable: return NSLocalizedString("Shared clipboard storage is unavailable. Check App Groups and signing.", comment: "")
         }
     }
 }
@@ -38,9 +42,11 @@ private class PersistentContainer: RSTPersistentContainer
 {
     override class func defaultDirectoryURL() -> URL
     {
-        guard let appGroup = Bundle.main.appGroups.first else { return super.defaultDirectoryURL() }
-        
-        let sharedDirectoryURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)!
+        guard let sharedDirectoryURL = Bundle.main.sharedAppGroupURL else {
+            // Keep the main app usable after re-signing without a shared container.
+            NSLog("Clip: shared App Group unavailable; using local database.")
+            return super.defaultDirectoryURL()
+        }
         
         let databaseDirectoryURL = sharedDirectoryURL.appendingPathComponent("Database")
         try? FileManager.default.createDirectory(at: databaseDirectoryURL, withIntermediateDirectories: true, attributes: nil)
@@ -111,13 +117,14 @@ public class DatabaseManager
                 let result = Result(description, error).map { _ in () }
                 finish(result)
                 
-                self.purge()
+                if case .success = result { self.purge() }
             }
         }
     }
     
     public func refresh()
     {
+        guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else { return }
         DatabaseManager.shared.persistentContainer.performBackgroundTask { (context) in
             let fetchRequest = NSPersistentHistoryChangeRequest.fetchHistory(after: self.previousHistoryToken)
             
@@ -158,6 +165,7 @@ public class DatabaseManager
     
     public func purge()
     {
+        guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else { return }
         // In-memory contexts don't support history tracking.
         guard let description = DatabaseManager.shared.persistentContainer.persistentStoreDescriptions.first, description.type != NSInMemoryStoreType else { return }
         
@@ -208,6 +216,7 @@ public extension DatabaseManager
     {
         do
         {
+            guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else { throw PasteboardError.databaseUnavailable }
             guard !UIPasteboard.general.hasColors else {
                 throw PasteboardError.unsupportedItem // Accessing UIPasteboard.items causes crash as of iOS 12.3 if it contains a UIColor.
             }

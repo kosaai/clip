@@ -10,6 +10,7 @@ import UIKit
 import AVFoundation
 import UserNotifications
 import CoreLocation
+import ObjectiveC
 
 import ClipKit
 import Roxas
@@ -39,14 +40,17 @@ extension PasteboardMonitor
         guard !self.isStarted else { return }
         self.isStarted = true
                 
-        self.registerForNotifications()
-        completionHandler(.success(()))
+        if self.registerForNotifications() {
+            completionHandler(.success(()))
+        } else {
+            completionHandler(.failure(NSError(domain: "Clip.PasteboardMonitor", code: 1, userInfo: [NSLocalizedDescriptionKey: "Background clipboard monitoring is unavailable on this system. Foreground clipboard monitoring remains available."])))
+        }
     }
 }
 
 private extension PasteboardMonitor
 {
-    func registerForNotifications()
+    func registerForNotifications() -> Bool
     {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, PasteboardMonitorDidChangePasteboard, CFNotificationName.didChangePasteboard.rawValue, nil, .deliverImmediately)
@@ -57,12 +61,20 @@ private extension PasteboardMonitor
         
         let className = ["Connection", "Server", "PB"].reversed().joined()
         
-        let PBServerConnection = NSClassFromString(className) as AnyObject
-        _ = PBServerConnection.perform(NSSelectorFromString(beginListeningSelector))
+        let selector = NSSelectorFromString(beginListeningSelector)
+        guard let connectionClass = NSClassFromString(className),
+              class_getClassMethod(connectionClass, selector) != nil else {
+            NSLog("Clip: original clipboard monitoring API unavailable.")
+            NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: UIPasteboard.changedNotification, object: nil)
+            return false
+        }
+        let connection = connectionClass as AnyObject
+        _ = connection.perform(selector)
         #endif
         
         let changedNotification = ["changed", "pasteboard", "apple", "com"].reversed().joined(separator: ".")
         NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: Notification.Name(changedNotification), object: nil)
+        return true
     }
     
     @objc func pasteboardDidUpdate()

@@ -47,17 +47,18 @@ extension ApplicationMonitor
         self.isMonitoring = true
         
         self.cancelApplicationQuitNotification() // Cancel any notifications from a previous launch.
-        self.scheduleApplicationQuitNotification()
         
         self.pasteboardMonitor.start() { (result) in
             switch result
             {
             case .success:
+                self.scheduleApplicationQuitNotification()
                 self.locationManager.start()
                 self.registerForNotifications()
                 
             case .failure(let error):
                 self.isMonitoring = false
+                NSLog("Clip: clipboard monitor unavailable: %@", error.localizedDescription)
                 self.sendNotification(title: NSLocalizedString("Failed to Monitor Clipboard", comment: ""), message: error.localizedDescription)
             }
         }
