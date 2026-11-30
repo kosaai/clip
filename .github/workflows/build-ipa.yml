@@ -9,10 +9,10 @@ permissions:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,7 +24,7 @@ jobs:
           set -euo pipefail
           test -d "$DEVELOPER_DIR"
           xcodebuild -version
-          test "$(xcodebuild -version | head -n 1)" = "Xcode 27.1"
+          test "$(xcodebuild -version | head -n 1)" = "Xcode 26.6"
           test "$(git -C Dependencies/Roxas rev-parse HEAD)" = "$(git rev-parse HEAD:Dependencies/Roxas)"
 
       - name: List schemes
