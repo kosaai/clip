@@ -133,8 +133,8 @@ private extension PasteboardMonitor
 
                     let content = UNMutableNotificationContent()
                     content.categoryIdentifier = UNNotificationCategory.clipboardReaderIdentifier
-                    content.title = NSLocalizedString("Clipboard Changed", comment: "")
-                    content.body = NSLocalizedString("Expand to save the current clipboard to Clip.", comment: "")
+                    content.title = "Clipboard Changed" // Stable automation filter, independent of locale.
+                    content.body = NSLocalizedString("Save with Shortcuts or expand to save manually.", comment: "")
 
                     if let location = ApplicationMonitor.shared.locationManager.location
                     {

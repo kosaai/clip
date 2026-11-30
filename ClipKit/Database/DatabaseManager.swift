@@ -214,16 +214,27 @@ public class DatabaseManager
 
 public extension DatabaseManager
 {
+    func saveText(_ text: String, completionHandler: @escaping (Result<Void, Error>) -> Void)
+    {
+        guard !text.isEmpty else { completionHandler(.failure(PasteboardError.noItem)); return }
+        self.saveItem(text: text, location: nil, completionHandler: completionHandler)
+    }
+
     func savePasteboard(location: CLLocation?, completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
+        self.saveItem(text: nil, location: location, completionHandler: completionHandler)
+    }
+
+    private func saveItem(text: String?, location: CLLocation?, completionHandler: @escaping (Result<Void, Error>) -> Void)
+    {
         guard Thread.isMainThread else {
-            DispatchQueue.main.async { self.savePasteboard(location: location, completionHandler: completionHandler) }
+            DispatchQueue.main.async { self.saveItem(text: text, location: location, completionHandler: completionHandler) }
             return
         }
         // Keep one asynchronous save in flight per process. The clipboard is
-        // sampled when each queued save starts, not when a notification arrived.
+        // sampled when each queued legacy save starts. Intent text is captured.
         if self.isSavingClipboard {
-            self.pendingSaves.append { self.savePasteboard(location: location, completionHandler: completionHandler) }
+            self.pendingSaves.append { self.saveItem(text: text, location: location, completionHandler: completionHandler) }
             return
         }
         self.isSavingClipboard = true
@@ -240,15 +251,16 @@ public extension DatabaseManager
         do
         {
             guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else { throw PasteboardError.databaseUnavailable }
-            guard !UIPasteboard.general.hasColors else {
-                throw PasteboardError.unsupportedItem // Accessing UIPasteboard.items causes crash as of iOS 12.3 if it contains a UIColor.
+            let itemProvider: NSItemProvider
+            if let text = text {
+                itemProvider = NSItemProvider(object: text as NSString)
+            } else {
+                guard !UIPasteboard.general.hasColors else { throw PasteboardError.unsupportedItem }
+                guard let provider = UIPasteboard.general.itemProviders.first else { throw PasteboardError.noItem }
+                guard !provider.registeredTypeIdentifiers.contains(UTI.clipping) else { throw PasteboardError.duplicateItem }
+                itemProvider = provider
             }
-            
-            print("Did update pasteboard!")
-            
-            guard let itemProvider = UIPasteboard.general.itemProviders.first else { throw PasteboardError.noItem }
-            guard !itemProvider.registeredTypeIdentifiers.contains(UTI.clipping) else { throw PasteboardError.duplicateItem } // Ignore copies that we made from the app.
-            
+
             let context = self.persistentContainer.newBackgroundContext()
             PasteboardItemRepresentation.representations(for: itemProvider, in: context) { (representations) in
                 do

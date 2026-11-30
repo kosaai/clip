@@ -7,6 +7,7 @@
 //
 
 import UIKit
+import AppIntents
 import UserNotifications
 import CoreLocation
 
@@ -127,5 +128,49 @@ extension AppDelegate: UNUserNotificationCenterDelegate
                 
                 completionHandler()
         }
+    }
+}
+
+
+// The automation supplies clipboard content explicitly; the intent never reads
+// UIPasteboard directly and does not request foreground presentation.
+struct SaveClippingIntent: AppIntent
+{
+    static var title: LocalizedStringResource = "Save Clipping"
+    static var description = IntentDescription("Save text from a shortcut to Clip without opening the app.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Content")
+    var content: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Save \(\.$content) to Clip")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult
+    {
+        guard !content.isEmpty else { return .result() }
+        UserDefaults.shared.registerAppDefaults()
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            DatabaseManager.shared.prepare { preparation in
+                switch preparation {
+                case .failure(let error):
+                    continuation.resume(throwing: error)
+                case .success:
+                    DispatchQueue.main.async {
+                        DatabaseManager.shared.saveText(self.content) { result in
+                            switch result {
+                            case .success, .failure(PasteboardError.duplicateItem):
+                                continuation.resume(returning: ())
+                            case .failure(let error):
+                                continuation.resume(throwing: error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return .result()
     }
 }
