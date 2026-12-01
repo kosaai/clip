@@ -133,7 +133,7 @@ private extension PasteboardMonitor
 
                     let content = UNMutableNotificationContent()
                     content.categoryIdentifier = UNNotificationCategory.clipboardReaderIdentifier
-                    content.title = "تم تغيير الحافظة — Clipboard Changed" // Keep the existing shortcut title filter compatible.
+                    content.title = "تم تغيير الحافظة"
                     content.body = NSLocalizedString("يُحفظ عبر الاختصارات، أو وسّع الإشعار للحفظ يدويًا.", comment: "")
 
                     if let location = ApplicationMonitor.shared.locationManager.location
