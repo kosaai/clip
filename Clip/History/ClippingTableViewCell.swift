@@ -76,7 +76,16 @@ class ClippingTableViewCell: UITableViewCell
             actions.axis = .horizontal
             actions.alignment = .center
             actions.spacing = 8
+            // Preserve the action buttons' minimum height during compressed cell sizing.
+            copy.setContentCompressionResistancePriority(.required, for: .vertical)
+            delete.setContentCompressionResistancePriority(.required, for: .vertical)
+            actions.setContentCompressionResistancePriority(.required, for: .vertical)
             stack.addArrangedSubview(actions)
+            NSLayoutConstraint.activate([
+                copy.heightAnchor.constraint(greaterThanOrEqualToConstant: 34),
+                delete.heightAnchor.constraint(greaterThanOrEqualToConstant: 34),
+                actions.heightAnchor.constraint(greaterThanOrEqualToConstant: 34)
+            ])
         }
         
         self.contentImageView.layer.cornerRadius = 10

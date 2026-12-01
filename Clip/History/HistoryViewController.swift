@@ -650,14 +650,20 @@ extension HistoryViewController
         
         let widthConstraint = self.prototypeCell.contentView.widthAnchor.constraint(equalToConstant: tableView.bounds.width)
         let heightConstraint = self.prototypeCell.contentView.heightAnchor.constraint(lessThanOrEqualToConstant: maximumHeight)
+        // The size cap must yield rather than compress the action buttons.
+        heightConstraint.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([widthConstraint, heightConstraint])
         defer { NSLayoutConstraint.deactivate([widthConstraint, heightConstraint]) }
         
         self.dataSource.cellConfigurationHandler(self.prototypeCell, item, indexPath)
         
-        let size = self.prototypeCell.contentView.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        self.cachedHeights[item.objectID] = size.height
-        return size.height
+        let size = self.prototypeCell.contentView.systemLayoutSizeFitting(
+            CGSize(width: tableView.bounds.width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel)
+        let height = ceil(size.height)
+        self.cachedHeights[item.objectID] = height
+        return height
     }
     
     override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration?
