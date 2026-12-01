@@ -101,7 +101,7 @@ private struct SettingsPage: View
 {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("clipKeyboardSize", store: UserDefaults.shared) private var keyboardSize: ClipKeyboardSize = .normal
-    @AppStorage("clipKeyboardAppearance", store: UserDefaults.shared) private var keyboardAppearance: ClipKeyboardAppearance = .dark
+    @AppStorage("clipKeyboardAppearance", store: UserDefaults.shared) private var keyboardAppearance: ClipKeyboardAppearance = .light
     @AppStorage("historyLimit", store: UserDefaults.shared) private var historyLimit: Int = 25
     @AppStorage("showLocationIcon", store: UserDefaults.shared) private var showLocationIcon = true
     @State private var showShortcut = false

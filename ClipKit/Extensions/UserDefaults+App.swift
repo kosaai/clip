@@ -57,7 +57,7 @@ public extension UserDefaults
     }
 
     var clipKeyboardAppearance: ClipKeyboardAppearance {
-        get { ClipKeyboardAppearance(rawValue: string(forKey: "clipKeyboardAppearance") ?? "") ?? .dark }
+        get { ClipKeyboardAppearance(rawValue: string(forKey: "clipKeyboardAppearance") ?? "") ?? .light }
         set { set(newValue.rawValue, forKey: "clipKeyboardAppearance") }
     }
 
@@ -72,7 +72,7 @@ public extension UserDefaults
     {
         self.register(defaults: [
             "clipKeyboardSize": ClipKeyboardSize.normal.rawValue,
-            "clipKeyboardAppearance": ClipKeyboardAppearance.dark.rawValue,
+            "clipKeyboardAppearance": ClipKeyboardAppearance.light.rawValue,
             #keyPath(UserDefaults.historyLimit): HistoryLimit._25.rawValue,
             #keyPath(UserDefaults.maximumClippingSize): 10 * .bytesPerMegabyte,
             #keyPath(UserDefaults.showLocationIcon): true
