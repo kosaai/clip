@@ -151,6 +151,10 @@ struct SaveClippingIntent: AppIntent
     func perform() async throws -> some IntentResult
     {
         guard !content.isEmpty else { return .result() }
+        // The shortcut must use the same database as Clip and its keyboard.
+        guard Bundle.main.sharedAppGroupURL != nil else {
+            throw PasteboardError.sharedStorageUnavailable
+        }
         UserDefaults.shared.registerAppDefaults()
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             DatabaseManager.shared.prepare { preparation in
@@ -172,5 +176,20 @@ struct SaveClippingIntent: AppIntent
             }
         }
         return .result()
+    }
+}
+
+// Expose the text-saving action in the system Shortcuts gallery. An iOS 27
+// personal automation supplies the output of Get Clipboard as Content.
+// No clipboard access is attempted by Clip in the background.
+struct ClipAppShortcuts: AppShortcutsProvider
+{
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: SaveClippingIntent(),
+            phrases: ["Save a clipping in \(.applicationName)"],
+            shortTitle: "Save Clipping",
+            systemImageName: "clipboard"
+        )
     }
 }
