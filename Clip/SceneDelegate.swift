@@ -117,7 +117,7 @@ private extension SceneDelegate
 // A separately presented onboarding screen, not a row or footer in Settings.
 // A genuine, tested iCloud shortcut may be configured as ClipAutomationShortcutURL
 // in the app Info.plist. Without it, show honest manual configuration instructions.
-private struct AutomaticSavingSetupView: View
+struct AutomaticSavingSetupView: View
 {
     @Environment(\.dismiss) private var dismiss
     @State private var showInstructions = false

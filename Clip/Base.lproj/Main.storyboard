@@ -61,11 +61,6 @@
                     <navigationItem key="navigationItem" title="الحافظة" id="KPM-hY-RHG">
                         <barButtonItem key="rightBarButtonItem" image="Settings" id="IaP-Ad-9rj">
                             <color key="tintColor" white="0.10" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
-                            <connections>
-                                <segue destination="beq-wr-z37" kind="popoverPresentation" identifier="showSettings" popoverAnchorBarButtonItem="IaP-Ad-9rj" id="fMU-im-zh7">
-                                    <popoverArrowDirection key="popoverArrowDirection" up="YES" down="YES" left="YES" right="YES"/>
-                                </segue>
-                            </connections>
                         </barButtonItem>
                     </navigationItem>
                 </tableViewController>

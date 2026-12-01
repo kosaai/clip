@@ -24,6 +24,19 @@ public struct Keyboard: View
     private let inputViewController: UIInputViewController?
     private let needsInputModeSwitchKey: Bool
     private let hasFullAccess: Bool
+    private let appearance: ClipKeyboardAppearance
+    @Environment(\.colorScheme) private var systemColorScheme
+
+    private var isDark: Bool {
+        switch appearance {
+        case .system: return systemColorScheme == .dark
+        case .light: return false
+        case .dark: return true
+        }
+    }
+
+    private var keyboardForeground: Color { isDark ? .white : Color(.clipPink) }
+    private var keyboardBackground: Color { isDark ? Color(red: 0.12, green: 0.13, blue: 0.14) : Color(white: 0.93) }
     
     @FetchRequest(fetchRequest: PasteboardItem.historyFetchRequest())
     private var pasteboardItems: FetchedResults<PasteboardItem>
@@ -35,11 +48,13 @@ public struct Keyboard: View
     
     public init(inputViewController: UIInputViewController?,
                 needsInputModeSwitchKey: Bool? = nil,
-                hasFullAccess: Bool? = nil)
+                hasFullAccess: Bool? = nil,
+                appearance: ClipKeyboardAppearance = UserDefaults.shared.clipKeyboardAppearance)
     {
         self.inputViewController = inputViewController
         self.needsInputModeSwitchKey = needsInputModeSwitchKey ?? inputViewController?.needsInputModeSwitchKey ?? false
         self.hasFullAccess = hasFullAccess ?? inputViewController?.hasFullAccess ?? true
+        self.appearance = appearance
     }
         
     public var body: some View {
@@ -47,7 +62,8 @@ public struct Keyboard: View
             
             if !self.hasFullAccess
             {
-                VStack(spacing: 32) {
+                ScrollView {
+                VStack(spacing: 12) {
                     VStack(spacing: 16) {
                         Text("الوصول الكامل غير مفعّل")
                             .font(.title)
@@ -58,17 +74,20 @@ public struct Keyboard: View
                     Button(action: self.openSettings) {
                         Text("فتح الإعدادات")
                             .font(Font(UIFont.preferredFont(forTextStyle: .title3)))
-                            .foregroundColor(Color.white)
+                            .foregroundColor(keyboardForeground)
                     }
                     
                     Button(action: self.pasteUUID) {
                         Text("لصق معرّف عشوائي")
                             .font(Font(UIFont.preferredFont(forTextStyle: .title3)))
-                            .foregroundColor(Color.white)
+                            .foregroundColor(keyboardForeground)
                     }
                 }
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                .frame(maxWidth: .infinity)
                 .padding()
+                .multilineTextAlignment(.center)
+                }
+                .padding(.bottom, self.needsInputModeSwitchKey ? 46 : 0)
             }
             else if PasteboardItem.visibleHistory(Array(self.pasteboardItems)).isEmpty
             {
@@ -85,7 +104,7 @@ public struct Keyboard: View
             {
                 let list = List(PasteboardItem.visibleHistory(Array(self.pasteboardItems)), id: \.objectID) { (pasteboardItem) in
                     VStack(spacing: 6) {
-                        ClippingCell(pasteboardItem: pasteboardItem, darkCard: true)
+                        ClippingCell(pasteboardItem: pasteboardItem, darkCard: isDark)
                             .contentShape(Rectangle())
                             .gesture(LongPressGesture(minimumDuration: 0.45).exclusively(before: TapGesture()).onEnded { result in
                                 switch result {
@@ -122,10 +141,10 @@ public struct Keyboard: View
                             .font(.subheadline.weight(.semibold))
                             .buttonStyle(.bordered)
                             .padding(6)
-                            .background(Color(white: 0.20), in: RoundedRectangle(cornerRadius: 16))
+                            .background(isDark ? Color(white: 0.20) : .white, in: RoundedRectangle(cornerRadius: 16))
                         }
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(keyboardForeground)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(makeInsets())
@@ -150,27 +169,28 @@ public struct Keyboard: View
                 let offset = (self.horizontalSizeClass == .regular) ? 16.0 : 8.0
                 
                 SwitchKeyboardButton(inputViewController: self.inputViewController,
-                                     tintColor: .white,
+                                     tintColor: isDark ? .white : .clipPink,
                                      configuration: .init(textStyle: .title2))
                     .fixedSize()
                     .padding(.horizontal, 4)
                     .padding(.vertical, 8)
                     .background(Blur())
-                    .blurStyle(.dark)
+                    .blurStyle(isDark ? .dark : .extraLight)
                     .clipShape(Circle())
                     .offset(x: offset, y: -offset)
             }
         }
-        .background(Color(red: 0.12, green: 0.13, blue: 0.14))
-        .foregroundStyle(Color.white)
-        .environment(\.colorScheme, .dark)
-        .tint(.white)
+        .background(keyboardBackground)
+        .foregroundStyle(keyboardForeground)
+        .environment(\.colorScheme, isDark ? .dark : .light)
+        .tint(keyboardForeground)
         .overlay(alignment: .top) {
             if let editError {
                 Button { self.editError = nil } label: {
                     Text("تعذّر تعديل المقطع: " + editError)
                         .font(.caption)
                         .padding(8)
+                        .foregroundStyle(Color.white)
                         .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
                 }
             }

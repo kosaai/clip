@@ -16,6 +16,8 @@ class KeyboardViewController: UIInputViewController
 {
     private var hostingViewController: UIHostingController<AnyView>!
     private var heightConstraint: NSLayoutConstraint!
+    private var appliedAppearance: ClipKeyboardAppearance?
+    private var appliedFullAccess: Bool?
     
     override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?)
     {
@@ -53,10 +55,9 @@ class KeyboardViewController: UIInputViewController
         
         self.inputView?.allowsSelfSizing = true
         
-        let rootView = Keyboard(inputViewController: self)
-            .environment(\.managedObjectContext, DatabaseManager.shared.persistentContainer.viewContext)
-        
-        self.hostingViewController = UIHostingController(rootView: AnyView(rootView))
+        self.hostingViewController = UIHostingController(rootView: self.makeRootView())
+        self.appliedAppearance = UserDefaults.shared.clipKeyboardAppearance
+        self.appliedFullAccess = self.hasFullAccess
         self.hostingViewController.view.backgroundColor = .clear
         
         self.addChild(self.hostingViewController)
@@ -70,6 +71,52 @@ class KeyboardViewController: UIInputViewController
     {
         super.viewWillAppear(animated)
         DatabaseManager.shared.refresh()
+        self.applyKeyboardSettings()
+    }
+
+    private func makeRootView() -> AnyView
+    {
+        AnyView(Keyboard(inputViewController: self, appearance: UserDefaults.shared.clipKeyboardAppearance)
+            .environment(\.managedObjectContext, DatabaseManager.shared.persistentContainer.viewContext))
+    }
+
+    private func applyKeyboardSettings()
+    {
+        let appearance = UserDefaults.shared.clipKeyboardAppearance
+        if appliedAppearance != appearance || appliedFullAccess != self.hasFullAccess {
+            self.hostingViewController.rootView = self.makeRootView()
+            self.appliedAppearance = appearance
+            self.appliedFullAccess = self.hasFullAccess
+        }
+        self.heightConstraint?.constant = self.preferredKeyboardHeight()
+        self.view.setNeedsUpdateConstraints()
+        self.view.setNeedsLayout()
+    }
+
+    private func preferredKeyboardHeight() -> CGFloat
+    {
+        let screen = self.view.window?.windowScene?.screen ?? UIScreen.main
+        let bounds = screen.bounds
+        let landscape = bounds.width > bounds.height
+        let height = bounds.height
+        let ratio: CGFloat
+        let minimum: CGFloat
+        let maximum: CGFloat
+        switch UserDefaults.shared.clipKeyboardSize {
+        case .normal:
+            ratio = landscape ? 0.40 : 0.32
+            minimum = landscape ? 140 : 230
+            maximum = landscape ? 190 : 300
+        case .medium:
+            ratio = landscape ? 0.48 : 0.41
+            minimum = landscape ? 165 : 280
+            maximum = landscape ? 230 : 400
+        case .large:
+            ratio = landscape ? 0.57 : 0.50
+            minimum = landscape ? 190 : 320
+            maximum = landscape ? 270 : 520
+        }
+        return min(maximum, min(height * 0.60, max(minimum, height * ratio)))
     }
 
     override func updateViewConstraints()
@@ -86,7 +133,7 @@ class KeyboardViewController: UIInputViewController
                 constraint.priority = .defaultHigh
             }
             
-            self.heightConstraint = self.view.heightAnchor.constraint(equalToConstant: UIScreen.main.bounds.height / 2)
+            self.heightConstraint = self.view.heightAnchor.constraint(equalToConstant: self.preferredKeyboardHeight())
             self.heightConstraint.isActive = true
         }
     }
@@ -95,7 +142,7 @@ class KeyboardViewController: UIInputViewController
     {
         if let heightConstraint = self.heightConstraint
         {
-            heightConstraint.constant = UIScreen.main.bounds.height / 2
+            heightConstraint.constant = self.preferredKeyboardHeight()
         }
         
         super.viewWillLayoutSubviews()

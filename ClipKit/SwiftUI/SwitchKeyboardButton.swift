@@ -31,6 +31,7 @@ struct SwitchKeyboardButton: UIViewRepresentable
     
     func updateUIView(_ button: UIButton, context: Context)
     {
+        button.tintColor = self.tintColor
     }
 }
 

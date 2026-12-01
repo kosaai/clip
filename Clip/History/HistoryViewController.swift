@@ -133,9 +133,10 @@ class HistoryViewController: UITableViewController
         
         self.navigationController?.tabBarItem.image = UIImage(systemName: "list.bullet")
         self.navigationController?.navigationBar.tintColor = .clipPink
-        self.navigationItem.rightBarButtonItem?.image = UIImage(systemName: "gearshape")
-        self.navigationItem.rightBarButtonItem?.tintColor = .clipPink
-        self.navigationItem.rightBarButtonItem?.accessibilityLabel = "الإعدادات"
+        let settingsButton = UIBarButtonItem(image: UIImage(systemName: "gearshape"), style: .plain, target: self, action: #selector(showSettingsPage))
+        settingsButton.tintColor = .clipPink
+        settingsButton.accessibilityLabel = "الإعدادات"
+        self.navigationItem.rightBarButtonItem = settingsButton
         
         self.startUpdating()
     }
@@ -191,21 +192,11 @@ class HistoryViewController: UITableViewController
         }
     }
     
-    override func prepare(for segue: UIStoryboardSegue, sender: Any?)
+    @objc private func showSettingsPage()
     {
-        guard segue.identifier == "showSettings" else { return }
-        guard let sender = sender as? UIBarButtonItem else { return }
-        
-        let navigationController = segue.destination as! UINavigationController
-        
-        let settingsViewController = navigationController.viewControllers[0] as! SettingsViewController
-        settingsViewController.view.layoutIfNeeded()
-        
-        navigationController.preferredContentSize = CGSize(width: 375, height: settingsViewController.tableView.contentSize.height)
-        
-        navigationController.popoverPresentationController?.delegate = self
-        navigationController.popoverPresentationController?.barButtonItem = sender
+        self.present(SettingsViewController.makePage(), animated: true)
     }
+
 }
 
 extension HistoryViewController
@@ -623,7 +614,7 @@ private extension HistoryViewController
     
     @objc func settingsDidChange(_ notification: Notification)
     {
-        self.tableView.reloadData()
+        self.updateDataSource()
     }
     
     @IBAction func unwindToHistoryViewController(_ segue: UIStoryboardSegue)
@@ -703,13 +694,7 @@ extension HistoryViewController
     }
 }
 
-extension HistoryViewController: UIPopoverPresentationControllerDelegate
-{
-    func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle
-    {
-        return .none
-    }
-}
+
 
 
 extension HistoryViewController: UISearchBarDelegate

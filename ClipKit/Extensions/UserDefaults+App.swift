@@ -18,6 +18,32 @@ import Roxas
     case _100 = 100
 }
 
+public enum ClipKeyboardSize: String, CaseIterable, Identifiable
+{
+    case normal, medium, large
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .normal: return "عادي"
+        case .medium: return "متوسط"
+        case .large: return "كبير"
+        }
+    }
+}
+
+public enum ClipKeyboardAppearance: String, CaseIterable, Identifiable
+{
+    case system, light, dark
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .system: return "حسب النظام"
+        case .light: return "فاتح"
+        case .dark: return "داكن"
+        }
+    }
+}
+
 public extension UserDefaults
 {
     static let shared: UserDefaults = {
@@ -25,6 +51,16 @@ public extension UserDefaults
         return UserDefaults(suiteName: appGroup) ?? .standard
     }()
     
+    var clipKeyboardSize: ClipKeyboardSize {
+        get { ClipKeyboardSize(rawValue: string(forKey: "clipKeyboardSize") ?? "") ?? .normal }
+        set { set(newValue.rawValue, forKey: "clipKeyboardSize") }
+    }
+
+    var clipKeyboardAppearance: ClipKeyboardAppearance {
+        get { ClipKeyboardAppearance(rawValue: string(forKey: "clipKeyboardAppearance") ?? "") ?? .dark }
+        set { set(newValue.rawValue, forKey: "clipKeyboardAppearance") }
+    }
+
     @NSManaged var historyLimit: HistoryLimit
     @NSManaged var maximumClippingSize: Int
     @NSManaged var showLocationIcon: Bool
@@ -35,6 +71,8 @@ public extension UserDefaults
     func registerAppDefaults()
     {
         self.register(defaults: [
+            "clipKeyboardSize": ClipKeyboardSize.normal.rawValue,
+            "clipKeyboardAppearance": ClipKeyboardAppearance.dark.rawValue,
             #keyPath(UserDefaults.historyLimit): HistoryLimit._25.rawValue,
             #keyPath(UserDefaults.maximumClippingSize): 10 * .bytesPerMegabyte,
             #keyPath(UserDefaults.showLocationIcon): true
