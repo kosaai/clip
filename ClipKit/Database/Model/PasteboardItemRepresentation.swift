@@ -22,10 +22,10 @@ extension PasteboardItemRepresentation
         public var localizedName: String {
             switch self
             {
-            case .text: return NSLocalizedString("Text", comment: "")
-            case .attributedText: return NSLocalizedString("Text", comment: "")
-            case .url: return NSLocalizedString("URL", comment: "")
-            case .image: return NSLocalizedString("Image", comment: "")
+            case .text: return NSLocalizedString("نص", comment: "")
+            case .attributedText: return NSLocalizedString("نص", comment: "")
+            case .url: return NSLocalizedString("رابط", comment: "")
+            case .image: return NSLocalizedString("صورة", comment: "")
             }
         }
     }

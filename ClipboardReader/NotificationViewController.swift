@@ -93,7 +93,7 @@ private extension NotificationViewController
         case .failure(PasteboardError.duplicateItem): break
         case .failure(let error):
             let content = UNMutableNotificationContent()
-            content.title = NSLocalizedString("Failed to Save Clipboard", comment: "")
+            content.title = NSLocalizedString("تعذّر حفظ الحافظة", comment: "")
             content.body = error.localizedDescription
             content.categoryIdentifier = UNNotificationCategory.clipboardReaderIdentifier
             content.userInfo[UNNotification.errorMessageUserInfoKey] = error.localizedDescription

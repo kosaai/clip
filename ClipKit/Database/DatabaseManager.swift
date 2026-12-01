@@ -28,12 +28,12 @@ public enum PasteboardError: LocalizedError
     public var errorDescription: String? {
         switch self
         {
-        case .unsupportedImageFormat: return NSLocalizedString("Unsupported image format.", comment: "")
-        case .unsupportedItem: return NSLocalizedString("Unsupported clipboard item.", comment: "")
-        case .noItem: return NSLocalizedString("No clipboard item.", comment: "")
-        case .duplicateItem: return NSLocalizedString("Duplicate item.", comment: "")
-        case .databaseUnavailable: return NSLocalizedString("Clipboard database is not ready.", comment: "")
-        case .sharedStorageUnavailable: return NSLocalizedString("Shared clipboard storage is unavailable. Check App Groups and signing.", comment: "")
+        case .unsupportedImageFormat: return NSLocalizedString("تنسيق الصورة غير مدعوم.", comment: "")
+        case .unsupportedItem: return NSLocalizedString("عنصر الحافظة غير مدعوم.", comment: "")
+        case .noItem: return NSLocalizedString("لا يوجد عنصر في الحافظة.", comment: "")
+        case .duplicateItem: return NSLocalizedString("هذا العنصر محفوظ بالفعل.", comment: "")
+        case .databaseUnavailable: return NSLocalizedString("قاعدة بيانات الحافظة غير جاهزة.", comment: "")
+        case .sharedStorageUnavailable: return NSLocalizedString("التخزين المشترك للحافظة غير متاح. تحقّق من مجموعة التطبيقات والتوقيع.", comment: "")
         }
     }
 }

@@ -13,6 +13,9 @@ private extension Formatter
 {
     static let clipFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "ar")
+        formatter.calendar = calendar
         formatter.unitsStyle = .abbreviated
         formatter.maximumUnitCount = 1
         formatter.allowedUnits = [.second, .minute, .hour, .day]
@@ -36,7 +39,7 @@ public struct ClippingCell: View
         return Group {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(representation?.type.localizedName ?? "Unknown")
+                    Text(representation?.type.localizedName ?? "غير معروف")
                         .font(.headline)
                     
                     Spacer()
@@ -56,6 +59,8 @@ public struct ClippingCell: View
             .padding(.horizontal, nil)
             .padding(.vertical, 8)
         }
+        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.locale, Locale(identifier: "ar"))
         .background(Color.white)
         .colorScheme(.light)
         .frame(minWidth: 0, maxWidth: .infinity)

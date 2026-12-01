@@ -41,26 +41,26 @@ public struct Keyboard: View
     }
         
     public var body: some View {
-        ZStack(alignment: .bottomLeading) {
+        ZStack(alignment: .bottomTrailing) {
             
             if !self.hasFullAccess
             {
                 VStack(spacing: 32) {
                     VStack(spacing: 16) {
-                        Text("Full Access Disabled")
+                        Text("الوصول الكامل غير مفعّل")
                             .font(.title)
-                        Text("Allow Full Access for this keyboard in Settings to access saved clippings.")
+                        Text("اسمح بالوصول الكامل لهذه اللوحة من الإعدادات للوصول إلى المقاطع المحفوظة.")
                             .font(.body)
                     }
                     
                     Button(action: self.openSettings) {
-                        Text("Open Settings")
+                        Text("فتح الإعدادات")
                             .font(Font(UIFont.preferredFont(forTextStyle: .title3)))
                             .foregroundColor(Color(.clipPink))
                     }
                     
                     Button(action: self.pasteUUID) {
-                        Text("Paste Random UUID")
+                        Text("لصق معرّف عشوائي")
                             .font(Font(UIFont.preferredFont(forTextStyle: .title3)))
                             .foregroundColor(Color(.clipPink))
                     }
@@ -71,9 +71,9 @@ public struct Keyboard: View
             else if self.pasteboardItems.isEmpty
             {
                 VStack(spacing: 16) {
-                    Text("No Clippings")
+                    Text("لا توجد مقاطع محفوظة")
                         .font(.title)
-                    Text("Items that you've copied to the clipboard will appear here.")
+                    Text("ستظهر هنا العناصر التي نسختها إلى الحافظة.")
                         .font(.body)
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
@@ -121,6 +121,8 @@ public struct Keyboard: View
                     .offset(x: offset, y: -offset)
             }
         }
+        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.locale, Locale(identifier: "ar"))
         .edgesIgnoringSafeArea(.all)
         .onAppear {
             UITableView.appearance().backgroundColor = .clear
