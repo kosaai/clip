@@ -545,7 +545,9 @@ private extension Keyboard
         self.inputViewController?.textDocumentProxy.insertText(text)
         self.inputViewController?.inputView?.playInputClick()
         
+        guard UserDefaults.shared.clipSwitchKeyboardAfterPaste else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard UserDefaults.shared.clipSwitchKeyboardAfterPaste else { return }
             self.inputViewController?.advanceToNextInputMode()
         }
     }

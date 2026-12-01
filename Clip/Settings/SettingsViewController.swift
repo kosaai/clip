@@ -100,6 +100,7 @@ extension SettingsViewController
 private struct SettingsPage: View
 {
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("clipSwitchKeyboardAfterPaste", store: UserDefaults.shared) private var switchKeyboardAfterPaste = true
     @AppStorage("clipKeyboardSize", store: UserDefaults.shared) private var keyboardSize: ClipKeyboardSize = .normal
     @AppStorage("clipKeyboardAppearance", store: UserDefaults.shared) private var keyboardAppearance: ClipKeyboardAppearance = .light
     @AppStorage("historyLimit", store: UserDefaults.shared) private var historyLimit: Int = 25
@@ -121,6 +122,12 @@ private struct SettingsPage: View
                         ForEach(ClipKeyboardAppearance.allCases) { appearance in
                             Text(appearance.title).tag(appearance)
                         }
+                    }
+                    .pickerStyle(.navigationLink)
+
+                    Picker("بعد لصق النص", selection: $switchKeyboardAfterPaste) {
+                        Text("الانتقال إلى اللوحة التالية").tag(true)
+                        Text("البقاء في الحافظة").tag(false)
                     }
                     .pickerStyle(.navigationLink)
                 } header: {

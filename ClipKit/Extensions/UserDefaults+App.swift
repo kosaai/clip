@@ -51,6 +51,11 @@ public extension UserDefaults
         return UserDefaults(suiteName: appGroup) ?? .standard
     }()
     
+    var clipSwitchKeyboardAfterPaste: Bool {
+        get { object(forKey: "clipSwitchKeyboardAfterPaste") as? Bool ?? true }
+        set { set(newValue, forKey: "clipSwitchKeyboardAfterPaste") }
+    }
+
     var clipKeyboardSize: ClipKeyboardSize {
         get { ClipKeyboardSize(rawValue: string(forKey: "clipKeyboardSize") ?? "") ?? .normal }
         set { set(newValue.rawValue, forKey: "clipKeyboardSize") }
@@ -71,6 +76,7 @@ public extension UserDefaults
     func registerAppDefaults()
     {
         self.register(defaults: [
+            "clipSwitchKeyboardAfterPaste": true,
             "clipKeyboardSize": ClipKeyboardSize.normal.rawValue,
             "clipKeyboardAppearance": ClipKeyboardAppearance.light.rawValue,
             #keyPath(UserDefaults.historyLimit): HistoryLimit._25.rawValue,
