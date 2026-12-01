@@ -3,16 +3,24 @@ name: Build qusai IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS build machine
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-15-intel
+          - macos-26
+          - macos-15
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,9 +30,15 @@ jobs:
       - name: Verify Xcode and Roxas revision
         run: |
           set -euo pipefail
-          test -d "$DEVELOPER_DIR"
-          xcodebuild -version
-          test "$(xcodebuild -version | head -n 1)" = "Xcode 26.3"
+          if [[ '${{ inputs.runner }}' == macos-15* ]]; then
+            XCODE=/Applications/Xcode_26.3.app/Contents/Developer
+          else
+            XCODE=/Applications/Xcode_26.6.app/Contents/Developer
+          fi
+          test -d "$XCODE"
+          echo "DEVELOPER_DIR=$XCODE" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$XCODE" xcodebuild -version
+          uname -m
           test "$(git -C Dependencies/Roxas rev-parse HEAD)" = "$(git rev-parse HEAD:Dependencies/Roxas)"
 
       - name: List schemes
