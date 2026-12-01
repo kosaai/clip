@@ -41,15 +41,9 @@ public struct Keyboard: View
     private var pasteboardItems: FetchedResults<PasteboardItem>
 
     @State private var filter: ClipboardFilter = .all
-    @State private var searchVisible = false
-    @State private var editingSearch = false
-    @State private var searchQuery = ""
-    @State private var arabicKeys = true
-    @State private var symbolKeys = false
     @State private var activeMenu: NSManagedObjectID?
     @State private var menuAnchor = CGRect.zero
     @State private var editError: String?
-    @State private var status = "اضغط مطولًا لإدارة المقطع"
 
     private var isDark: Bool {
         switch appearance {
@@ -77,12 +71,10 @@ public struct Keyboard: View
     }
 
     private var filteredItems: [PasteboardItem] {
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         return PasteboardItem.visibleHistory(Array(pasteboardItems)).filter { item in
             if filter == .pinned && !item.isPinned { return false }
             if filter == .links && !Self.isLink(item) { return false }
-            return query.isEmpty || (item.preferredRepresentation?.stringValue ?? "")
-                .range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            return true
         }
     }
 
@@ -95,22 +87,13 @@ public struct Keyboard: View
         GeometryReader { geometry in
             ZStack {
                 VStack(spacing: 0) {
-                    Capsule()
-                        .fill(isDark ? Color.white.opacity(0.25) : Color(white: 0.83))
-                        .frame(width: 32, height: 4)
-                        .padding(.top, 6)
-                        .padding(.bottom, 8)
-                        .accessibilityHidden(true)
-
                     if hasFullAccess {
                         toolbar
                         filters
-                        if searchVisible { searchBar }
                         ScrollView {
                             VStack(spacing: 8) {
-                                if searchVisible && editingSearch { searchKeys }
                                 if filteredItems.isEmpty {
-                                    Text(searchQuery.isEmpty && filter == .all ? "لا توجد مقاطع محفوظة" : "لا توجد مقاطع مطابقة")
+                                    Text(filter == .all ? "لا توجد مقاطع محفوظة" : "لا توجد مقاطع مطابقة")
                                         .font(.subheadline)
                                         .foregroundStyle(muted)
                                         .frame(maxWidth: .infinity, minHeight: 65)
@@ -124,7 +107,7 @@ public struct Keyboard: View
                                     }
                                 }
                             }
-                            .padding(.vertical, 4)
+                            .padding(.top, 2)
                         }
                         .scrollIndicators(.hidden)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -142,7 +125,6 @@ public struct Keyboard: View
                             .padding(10)
                         }
                     }
-                    footer
                 }
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -181,6 +163,7 @@ public struct Keyboard: View
         .tint(keyboardForeground)
         .environment(\.layoutDirection, .rightToLeft)
         .environment(\.locale, Locale(identifier: "ar"))
+        .ignoresSafeArea(.container, edges: [.top, .bottom])
     }
 
     private var toolbar: some View {
@@ -194,25 +177,19 @@ public struct Keyboard: View
             .frame(width: 29, height: 29)
             .accessibilityHidden(true)
             Text("الحافظة").font(.system(size: 17, weight: .bold))
-            Spacer()
-            Button {
-                closeMenu()
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    searchVisible.toggle()
-                    editingSearch = searchVisible
-                    if !searchVisible { searchQuery = "" }
-                }
-            } label: {
-                Image(systemName: searchVisible ? "xmark" : "magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 34, height: 34)
-                    .background(surface, in: Circle())
+            Spacer(minLength: 0)
+            // Keep the system-required input-mode switch without a separate footer.
+            if needsInputModeSwitchKey {
+                SwitchKeyboardButton(inputViewController: inputViewController,
+                                     tintColor: isDark ? .white : .clipPink,
+                                     configuration: .init(pointSize: 20))
+                    .frame(width: 29, height: 29)
+                    .accessibilityLabel("تبديل لوحة المفاتيح")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(searchVisible ? "إغلاق البحث" : "البحث")
         }
         .padding(.horizontal, 3)
-        .padding(.bottom, 8)
+        .padding(.top, 2)
+        .padding(.bottom, 5)
     }
 
     private var filters: some View {
@@ -241,84 +218,6 @@ public struct Keyboard: View
         .padding(.bottom, 5)
     }
 
-    private var searchBar: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(muted)
-            Button {
-                editingSearch = true
-            } label: {
-                Text(searchQuery.isEmpty ? "البحث في النصوص..." : searchQuery)
-                    .lineLimit(1)
-                    .foregroundStyle(searchQuery.isEmpty ? muted : keyboardForeground)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-            if !searchQuery.isEmpty {
-                Button {
-                    searchQuery = ""
-                    editingSearch = true
-                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(muted) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("مسح البحث")
-            }
-            Button(editingSearch ? "تم" : "تعديل") {
-                editingSearch.toggle()
-            }
-            .font(.caption.weight(.semibold))
-            .buttonStyle(.plain)
-        }
-        .font(.system(size: 13))
-        .padding(8)
-        .background(surface, in: RoundedRectangle(cornerRadius: 12))
-        .padding(.bottom, 4)
-    }
-
-    // Keyboard extensions cannot invoke another system keyboard reliably.
-    // These local search keys update only the filter, not the host text field.
-    private var searchKeys: some View {
-        let rows: [[String]] = symbolKeys
-            ? [Array("1234567890").map(String.init), Array("@._-/:?&").map(String.init)]
-            : (arabicKeys
-                ? [Array("ضصثقفغعهخح").map(String.init), Array("شسيبلاتنمك").map(String.init), Array("ئءؤرلاىةوزظ").map(String.init), Array("ذجدطأإآ").map(String.init)]
-                : [Array("qwertyuiop").map(String.init), Array("asdfghjkl").map(String.init), Array("zxcvbnm").map(String.init)])
-        return VStack(spacing: 4) {
-            ForEach(rows.indices, id: \.self) { index in
-                HStack(spacing: 3) {
-                    ForEach(rows[index].indices, id: \.self) { key in
-                        let character = rows[index][key]
-                        searchKey(character) { searchQuery += character }
-                    }
-                }
-            }
-            HStack(spacing: 4) {
-                searchKey(arabicKeys ? "ABC" : "عربي") {
-                    arabicKeys.toggle()
-                    symbolKeys = false
-                }
-                searchKey(symbolKeys ? "أب" : "123") { symbolKeys.toggle() }
-                searchKey("مسافة") { searchQuery += " " }
-                searchKey("⌫") {
-                    if !searchQuery.isEmpty { searchQuery.removeLast() }
-                }
-                searchKey("تم") { editingSearch = false }
-            }
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .padding(6)
-        .background(surface, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    private func searchKey(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 13, weight: .medium))
-                .frame(maxWidth: .infinity, minHeight: 27)
-                .background(keyboardBackground, in: RoundedRectangle(cornerRadius: 5))
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(border))
-        }
-        .buttonStyle(.plain)
-    }
-
     private func gridCard(_ item: PasteboardItem) -> some View {
         GeometryReader { proxy in
             KeyboardGridCard(item: item, dark: isDark)
@@ -342,45 +241,6 @@ public struct Keyboard: View
                 .accessibilityAction(named: Text("حذف")) { edit(item, delete: true) }
         }
         .frame(height: 108)
-    }
-
-    private var footer: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(border).frame(height: 1)
-            HStack(spacing: 8) {
-                if needsInputModeSwitchKey {
-                    SwitchKeyboardButton(inputViewController: inputViewController,
-                                         tintColor: isDark ? .white : .clipPink,
-                                         configuration: .init(pointSize: 24))
-                        .frame(width: 34, height: 34)
-                        .accessibilityLabel("تبديل لوحة المفاتيح")
-                } else {
-                    Color.clear.frame(width: 34, height: 34)
-                }
-                Spacer(minLength: 0)
-                Text(status)
-                    .font(.system(size: 10))
-                    .foregroundStyle(muted)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Button {
-                    if editingSearch {
-                        if !searchQuery.isEmpty { searchQuery.removeLast() }
-                    } else {
-                        inputViewController?.textDocumentProxy.deleteBackward()
-                    }
-                } label: {
-                    Image(systemName: "delete.left")
-                        .font(.system(size: 23, weight: .regular))
-                        .frame(width: 34, height: 34)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("حذف الحرف السابق")
-            }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 3)
-        }
-        .padding(.top, 5)
     }
 
     private func menuPosition(in size: CGSize) -> CGPoint {
@@ -514,7 +374,6 @@ private extension Keyboard
         do {
             try DatabaseManager.shared.updateClipping(item, pinned: pinned, delete: delete)
             self.closeMenu()
-            self.status = delete ? "تم حذف المقطع" : (pinned == true ? "تم تثبيت المقطع" : "تم إلغاء التثبيت")
         } catch {
             self.closeMenu()
             self.editError = error.localizedDescription
@@ -524,7 +383,6 @@ private extension Keyboard
     func paste(_ pasteboardItem: PasteboardItem)
     {
         guard !pasteboardItem.isDeleted, !pasteboardItem.isMarkedForDeletion, let text = pasteboardItem.preferredRepresentation?.stringValue else { return }
-        self.status = "تم لصق النص"
         
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterPostNotification(center, .ignoreNextPasteboardChange, nil, nil, true)
