@@ -2,6 +2,11 @@
 name: Build qusai IPA
 
 on:
+  push:
+    branches:
+      - 'build/shortcuts-test-20261201'
+    paths:
+      - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
     inputs:
       runner:
@@ -19,7 +24,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 60
     steps:
       - name: Checkout repository
@@ -30,7 +35,7 @@ jobs:
       - name: Verify Xcode and Roxas revision
         run: |
           set -euo pipefail
-          if [[ '${{ inputs.runner }}' == macos-15* ]]; then
+          if [[ '${{ inputs.runner || 'macos-15-intel' }}' == macos-15* ]]; then
             XCODE=/Applications/Xcode_26.3.app/Contents/Developer
           else
             XCODE=/Applications/Xcode_26.6.app/Contents/Developer
