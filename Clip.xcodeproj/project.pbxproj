@@ -614,9 +614,10 @@
 			};
 			buildConfigurationList = BFC1F39422AF0D0E003AC21A /* Build configuration list for PBXProject "Clip" */;
 			compatibilityVersion = "Xcode 9.3";
-			developmentRegion = en;
+			developmentRegion = ar;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				ar,
 				en,
 				Base,
 			);

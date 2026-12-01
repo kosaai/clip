@@ -7,7 +7,11 @@
 		<string>group.124fce365f1dcfe5.1</string>
 	</array>
 	<key>ClipAutomationShortcutURL</key>
-	<string>https://www.icloud.com/shortcuts/d054d915b3ee4997b59f5fc7f2bb805d</string>
+	<string>https://www.icloud.com/shortcuts/ef667811acf0415b9c0697c6f4421c93</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ar</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -42,11 +46,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Clip requires “Always” location permission to automatically tag clippings with your location. Your location data never leaves this device.</string>
+	<string>يحتاج كليب إلى السماح بالوصول إلى الموقع دائمًا لإضافة موقعك إلى المقاطع المحفوظة تلقائيًا. لا تغادر بيانات موقعك هذا الجهاز.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Clip requires location permissions to automatically tag clippings with your location. Your location data never leaves this device.</string>
+	<string>يحتاج كليب إلى إذن الموقع لإضافة موقعك إلى المقاطع المحفوظة تلقائيًا. لا تغادر بيانات موقعك هذا الجهاز.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -105,7 +109,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Clipping</string>
+			<string>مقطع محفوظ</string>
 			<key>UTTypeIconFiles</key>
 			<array/>
 			<key>UTTypeIdentifier</key>

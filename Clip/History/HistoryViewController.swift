@@ -35,6 +35,9 @@ class HistoryViewController: UITableViewController
     
     private lazy var dateComponentsFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "ar")
+        formatter.calendar = calendar
         formatter.unitsStyle = .abbreviated
         formatter.maximumUnitCount = 1
         formatter.allowedUnits = [.second, .minute, .hour, .day]
@@ -133,8 +136,8 @@ class HistoryViewController: UITableViewController
         self.becomeFirstResponder()
         if !self.didWarnAboutSharedStorage && Bundle.main.sharedAppGroupURL == nil && self.presentedViewController == nil {
             self.didWarnAboutSharedStorage = true
-            let alert = UIAlertController(title: NSLocalizedString("Shared Storage Unavailable", comment: ""), message: NSLocalizedString("Clip can save locally, but the keyboard and notification extension require a correctly signed shared App Group. Existing shared history is not migrated.", comment: ""), preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: ""), style: .default))
+            let alert = UIAlertController(title: NSLocalizedString("التخزين المشترك غير متاح", comment: ""), message: NSLocalizedString("يمكن لكليب الحفظ محليًا، لكن لوحة المفاتيح وملحق الإشعارات يتطلبان مجموعة تطبيقات مشتركة موقّعة بصورة صحيحة. لن يُنقل السجل المشترك السابق.", comment: ""), preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: NSLocalizedString("حسنًا", comment: ""), style: .default))
             self.present(alert, animated: true)
         }
     }
@@ -275,7 +278,7 @@ private extension HistoryViewController
             }
             else
             {
-                cell.titleLabel.text = NSLocalizedString("Unknown", comment: "")
+                cell.titleLabel.text = NSLocalizedString("غير معروف", comment: "")
                 cell.contentLabel.isHidden = true
             }
             
@@ -327,9 +330,9 @@ private extension HistoryViewController
         }
         
         let placeholderView = RSTPlaceholderView()
-        placeholderView.textLabel.text = NSLocalizedString("No Clippings", comment: "")
+        placeholderView.textLabel.text = NSLocalizedString("لا توجد مقاطع محفوظة", comment: "")
         placeholderView.textLabel.textColor = .white
-        placeholderView.detailTextLabel.text = NSLocalizedString("Items that you've copied to the clipboard will appear here.", comment: "")
+        placeholderView.detailTextLabel.text = NSLocalizedString("ستظهر هنا العناصر التي نسختها إلى الحافظة.", comment: "")
         placeholderView.detailTextLabel.textColor = .white
         
         let vibrancyView = UIVisualEffectView(effect: UIVibrancyEffect(blurEffect: UIBlurEffect(style: .dark)))
@@ -365,7 +368,7 @@ private extension HistoryViewController
     {
         if Date().timeIntervalSince(item.date) < 2
         {
-            cell.dateLabel.text = NSLocalizedString("now", comment: "")
+            cell.dateLabel.text = NSLocalizedString("الآن", comment: "")
         }
         else
         {
@@ -424,7 +427,7 @@ private extension HistoryViewController
                 }
                 else if let error
                 {
-                    title = NSLocalizedString("Unable to Look Up Location", comment: "")
+                    title = NSLocalizedString("تعذّر تحديد عنوان الموقع", comment: "")
                     message = error.localizedDescription + "\n\n" + "\(location.coordinate.latitude), \(location.coordinate.longitude)"
                 }
                 else
@@ -434,7 +437,7 @@ private extension HistoryViewController
                 }
                 
                 let alertController = UIAlertController(title: title, message: message, preferredStyle: .alert)
-                alertController.addAction(.ok)
+                alertController.addAction(UIAlertAction(title: "حسنًا", style: .default))
                 self.present(alertController, animated: true)
             }
         }
@@ -475,7 +478,7 @@ private extension HistoryViewController
         
         if let recoverableError = error as? RecoverableError, !recoverableError.recoveryOptions.isEmpty
         {
-            alertController.addAction(.cancel)
+            alertController.addAction(UIAlertAction(title: "إلغاء", style: .cancel))
             
             for (index, title) in zip(0..., recoverableError.recoveryOptions)
             {
@@ -489,7 +492,7 @@ private extension HistoryViewController
         }
         else
         {
-            alertController.addAction(.ok)
+            alertController.addAction(UIAlertAction(title: "حسنًا", style: .default))
         }
         
         self.present(alertController, animated: true, completion: nil)

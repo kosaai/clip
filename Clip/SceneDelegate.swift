@@ -67,15 +67,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
     {
         // This setup is shown only in a visible app scene, never by a background intent.
         guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 else { return }
-        guard !UserDefaults.standard.bool(forKey: "didShowAutomaticSavingSetupV2"),
+        guard !UserDefaults.standard.bool(forKey: "didShowAutomaticSavingSetupV3"),
               let root = self.window?.rootViewController,
               root.viewIfLoaded?.window != nil,
               root.presentedViewController == nil else { return }
 
-        let controller = UIHostingController(rootView: AutomaticSavingSetupView())
+        let controller = UIHostingController(rootView: AutomaticSavingSetupView().environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "ar")))
         controller.modalPresentationStyle = .pageSheet
         root.present(controller, animated: true) {
-            UserDefaults.standard.set(true, forKey: "didShowAutomaticSavingSetupV2")
+            UserDefaults.standard.set(true, forKey: "didShowAutomaticSavingSetupV3")
         }
     }
 
@@ -143,7 +143,7 @@ private struct AutomaticSavingSetupView: View
                         .background(.thinMaterial, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+                .accessibilityLabel("إغلاق")
             }
             .padding(.horizontal, 22)
             .padding(.top, 16)
@@ -155,22 +155,22 @@ private struct AutomaticSavingSetupView: View
                         .frame(height: 300)
                         .accessibilityHidden(true)
 
-                    Text("New for iOS 27")
+                    Text("جديد في آي أو إس ٢٧")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.pink)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .background(Color.pink.opacity(0.10), in: Capsule())
 
-                    Text("Add Shortcut")
+                    Text("إضافة اختصار")
                         .font(.largeTitle.bold())
-                    Text("Save your clipboard automatically, without opening Clip.")
+                    Text("احفظ محتوى الحافظة تلقائيًا دون فتح كليب.")
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
 
                     if importURL == nil {
-                        Text("Set up the notification automation once in Shortcuts.")
+                        Text("أعدّ التحكم التلقائي مرة واحدة في تطبيق الاختصارات.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -193,7 +193,7 @@ private struct AutomaticSavingSetupView: View
                         showInstructions = true
                     }
                 } label: {
-                    Text("Add Shortcut")
+                    Text("إضافة اختصار")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .foregroundStyle(.white)
@@ -202,7 +202,7 @@ private struct AutomaticSavingSetupView: View
                 .buttonStyle(.plain)
 
                 Button { dismiss() } label: {
-                    Text("Not Now")
+                    Text("ليس الآن")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(.thinMaterial, in: Capsule())
@@ -217,32 +217,32 @@ private struct AutomaticSavingSetupView: View
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        Text("Create the automation")
+                        Text("إنشاء التحكم التلقائي")
                             .font(.title2.bold())
-                        Text("1. In Shortcuts, create a notification automation for this installed Clip app. Set the title filter to Contains: Clipboard Changed.")
-                        Text("2. Add Get Clipboard, then this app’s Save Clipping action. Set Content to the Clipboard output. Do not leave it empty or add an If condition.")
-                        Text("3. Choose Run Immediately if offered. Run the shortcut once and allow the requested access.")
-                        Text("Keep Clip notifications enabled. You can turn off banners and sounds in Settings.")
+                        Text("١. أنشئ تحكمًا تلقائيًا عند تلقي إشعار من كليب، واضبط فلتر العنوان على عبارة تغيّر الحافظة المتوافقة مع الاختصار الحالي.")
+                        Text("٢. أضف إجراء حفظ مقطع، واختر الحافظة في خانة المحتوى، دون إضافة شروط أخرى.")
+                        Text("٣. اختر التشغيل فورًا إن ظهر، ثم شغّل الاختصار مرة واحدة واسمح بالوصول المطلوب.")
+                        Text("أبقِ إشعارات كليب مفعّلة. يمكنك إيقاف الشعارات والأصوات من الإعدادات.")
                             .foregroundStyle(.secondary)
                         ShortcutsLink()
                             .frame(maxWidth: .infinity)
                     }
                     .padding(24)
                 }
-                .navigationTitle("Shortcut Setup")
+                .navigationTitle("إعداد الاختصار")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { showInstructions = false }
+                        Button("تم") { showInstructions = false }
                     }
                 }
             }
         }
-        .alert("Unable to Open Shortcut", isPresented: $showOpenError) {
-            Button("Set Up Manually") { showInstructions = true }
-            Button("Cancel", role: .cancel) {}
+        .alert("تعذّر فتح الاختصار", isPresented: $showOpenError) {
+            Button("الإعداد يدويًا") { showInstructions = true }
+            Button("إلغاء", role: .cancel) {}
         } message: {
-            Text("You can still configure automatic saving in Shortcuts.")
+            Text("يمكنك إعداد الحفظ التلقائي في تطبيق الاختصارات.")
         }
     }
 
@@ -265,7 +265,7 @@ private struct AutomaticSavingSetupView: View
                     Spacer()
                     Image(systemName: "ellipsis")
                 }
-                Text("Save Clipping")
+                Text("حفظ مقطع")
                     .font(.title3.bold())
             }
             .foregroundStyle(.white)

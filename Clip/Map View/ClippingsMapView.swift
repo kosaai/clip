@@ -17,7 +17,7 @@ class ClippingsMapViewController: UIHostingController<AnyView>
 {
     @MainActor 
     required dynamic init?(coder aDecoder: NSCoder) {
-        let view = AnyView(erasing: ClippingsMapView().environment(\.managedObjectContext, DatabaseManager.shared.persistentContainer.viewContext))
+        let view = AnyView(erasing: ClippingsMapView().environment(\.managedObjectContext, DatabaseManager.shared.persistentContainer.viewContext).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "ar")))
         super.init(coder: aDecoder, rootView: view)
         
         self.tabBarItem.image = UIImage(systemName: "map")
@@ -39,7 +39,7 @@ struct ClippingsMapView: View
             ForEach(pasteboardItems, id: \.self) { pasteboardItem in
                 if let location = pasteboardItem.location
                 {
-                    Marker(pasteboardItem.date.formatted(), systemImage: "paperclip", coordinate: location.coordinate)
+                    Marker(pasteboardItem.date.formatted(.dateTime.day().month().year().hour().minute().locale(Locale(identifier: "ar"))), systemImage: "paperclip", coordinate: location.coordinate)
                 }
             }
         }

@@ -59,7 +59,7 @@ extension ApplicationMonitor
             case .failure(let error):
                 self.isMonitoring = false
                 NSLog("Clip: clipboard monitor unavailable: %@", error.localizedDescription)
-                self.sendNotification(title: NSLocalizedString("Failed to Monitor Clipboard", comment: ""), message: error.localizedDescription)
+                self.sendNotification(title: NSLocalizedString("تعذّرت مراقبة الحافظة", comment: ""), message: error.localizedDescription)
             }
         }
     }
@@ -78,8 +78,8 @@ private extension ApplicationMonitor
         let delay = 5 as TimeInterval
         
         let content = UNMutableNotificationContent()
-        content.title = NSLocalizedString("App Stopped Running", comment: "")
-        content.body = NSLocalizedString("Tap this notification to resume monitoring your clipboard.", comment: "")
+        content.title = NSLocalizedString("توقّف التطبيق عن العمل", comment: "")
+        content.body = NSLocalizedString("اضغط على هذا الإشعار لاستئناف مراقبة الحافظة.", comment: "")
         
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay + 1, repeats: false)
         

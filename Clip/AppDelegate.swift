@@ -23,6 +23,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     {
         // Override point for customization after application launch.
         print(RoxasVersionNumber)
+        UIView.appearance().semanticContentAttribute = .forceRightToLeft
         
         self.window?.tintColor = .clipPink
         
@@ -120,8 +121,8 @@ extension AppDelegate: UNUserNotificationCenterDelegate
                     
                 case .failure(let error):
                     DispatchQueue.main.async {
-                        let alertController = UIAlertController(title: NSLocalizedString("Failed to Save Clipboard", comment: ""), message: error.localizedDescription, preferredStyle: .alert)
-                        alertController.addAction(.ok)
+                        let alertController = UIAlertController(title: NSLocalizedString("تعذّر حفظ الحافظة", comment: ""), message: error.localizedDescription, preferredStyle: .alert)
+                        alertController.addAction(UIAlertAction(title: "حسنًا", style: .default))
                         self.window?.rootViewController?.present(alertController, animated: true, completion: nil)
                     }
                 }
@@ -136,15 +137,15 @@ extension AppDelegate: UNUserNotificationCenterDelegate
 // UIPasteboard directly and does not request foreground presentation.
 struct SaveClippingIntent: AppIntent
 {
-    static var title: LocalizedStringResource = "Save Clipping"
-    static var description = IntentDescription("Save text from a shortcut to Clip without opening the app.")
+    static var title: LocalizedStringResource = "حفظ مقطع"
+    static var description = IntentDescription("احفظ النص من الاختصارات في كليب دون فتح التطبيق.")
     static var openAppWhenRun: Bool = false
 
-    @Parameter(title: "Content")
+    @Parameter(title: "المحتوى")
     var content: String
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Save \(\.$content) to Clip")
+        Summary("حفظ \(\.$content) في كليب")
     }
 
     @MainActor
@@ -187,8 +188,8 @@ struct ClipAppShortcuts: AppShortcutsProvider
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: SaveClippingIntent(),
-            phrases: ["Save a clipping in \(.applicationName)"],
-            shortTitle: "Save Clipping",
+            phrases: ["احفظ مقطعًا في \(.applicationName)"],
+            shortTitle: "حفظ مقطع",
             systemImageName: "clipboard"
         )
     }

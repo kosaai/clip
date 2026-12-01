@@ -24,14 +24,16 @@ struct ClippingSheet: View
                 .padding()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Copy", action: copy)
+                        Button("نسخ", action: copy)
                     }
                     
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", action: cancel)
+                        Button("إلغاء", action: cancel)
                     }
                 }
         }
+        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.locale, Locale(identifier: "ar"))
         .presentationBackground(Material.regular)
         .presentationDetents([.fraction(0.33)])
         .tint(.init(uiColor: .clipPink))

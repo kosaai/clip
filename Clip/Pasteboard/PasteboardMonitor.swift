@@ -66,7 +66,7 @@ extension PasteboardMonitor
 private extension PasteboardMonitor
 {
     var backgroundUnavailableError: NSError {
-        return NSError(domain: "Clip.PasteboardMonitor", code: 1, userInfo: [NSLocalizedDescriptionKey: "Background clipboard monitoring is unavailable on this system. Foreground clipboard monitoring remains available."])
+        return NSError(domain: "Clip.PasteboardMonitor", code: 1, userInfo: [NSLocalizedDescriptionKey: "مراقبة الحافظة في الخلفية غير متاحة على هذا النظام. لا تزال المراقبة عند فتح التطبيق متاحة."])
     }
 
     func registerForNotifications() -> Bool
@@ -133,8 +133,8 @@ private extension PasteboardMonitor
 
                     let content = UNMutableNotificationContent()
                     content.categoryIdentifier = UNNotificationCategory.clipboardReaderIdentifier
-                    content.title = "Clipboard Changed" // Stable automation filter, independent of locale.
-                    content.body = NSLocalizedString("Save with Shortcuts or expand to save manually.", comment: "")
+                    content.title = "تم تغيير الحافظة — Clipboard Changed" // Keep the existing shortcut title filter compatible.
+                    content.body = NSLocalizedString("يُحفظ عبر الاختصارات، أو وسّع الإشعار للحفظ يدويًا.", comment: "")
 
                     if let location = ApplicationMonitor.shared.locationManager.location
                     {

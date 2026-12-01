@@ -21,21 +21,21 @@ extension LocationManager
         var failureReason: String? {
             switch self
             {
-            case .requiresAlwaysAuthorization: return NSLocalizedString("Clip requires “Always” location permission.", comment: "")
+            case .requiresAlwaysAuthorization: return NSLocalizedString("يتطلّب كليب السماح بالوصول إلى الموقع دائمًا.", comment: "")
             }
         }
         
         var recoverySuggestion: String? {
             switch self
             {
-            case .requiresAlwaysAuthorization: return NSLocalizedString("Please grant Clip “Always” location permission in Settings so it can run in the background indefinitely.", comment: "")
+            case .requiresAlwaysAuthorization: return NSLocalizedString("اسمح لكليب بالوصول إلى الموقع «دائمًا» في الإعدادات حتى يتمكّن من العمل في الخلفية.", comment: "")
             }
         }
         
         var recoveryOptions: [String] {
             switch self
             {
-            case .requiresAlwaysAuthorization: return [NSLocalizedString("Open Settings", comment: "")]
+            case .requiresAlwaysAuthorization: return [NSLocalizedString("فتح الإعدادات", comment: "")]
             }
         }
         
