@@ -20,6 +20,7 @@ class KeyboardViewController: UIInputViewController
     override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?)
     {
         super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil)
+        UserDefaults.shared.registerAppDefaults()
         
         if DatabaseManager.shared.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty
         {
@@ -63,6 +64,12 @@ class KeyboardViewController: UIInputViewController
         self.hostingViewController.didMove(toParent: self)
         
         self.view.setNeedsUpdateConstraints()
+    }
+
+    override func viewWillAppear(_ animated: Bool)
+    {
+        super.viewWillAppear(animated)
+        DatabaseManager.shared.refresh()
     }
 
     override func updateViewConstraints()

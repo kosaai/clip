@@ -72,15 +72,15 @@ public class DatabaseManager
     private var previousHistoryToken: NSPersistentHistoryToken? {
         set {
             guard let value = newValue else {
-                UserDefaults.shared.previousHistoryToken = nil
+                UserDefaults.standard.previousHistoryToken = nil
                 return
             }
             
             let data = try? NSKeyedArchiver.archivedData(withRootObject: value, requiringSecureCoding: true)
-            UserDefaults.shared.previousHistoryToken = data
+            UserDefaults.standard.previousHistoryToken = data
         }
         get {
-            guard let data = UserDefaults.shared.previousHistoryToken else { return nil }
+            guard let data = UserDefaults.standard.previousHistoryToken else { return nil }
             
             let token = try? NSKeyedUnarchiver.unarchivedObject(ofClass: NSPersistentHistoryToken.self, from: data)
             return token
@@ -89,6 +89,12 @@ public class DatabaseManager
     
     private init()
     {
+        let center = CFNotificationCenterGetDarwinNotifyCenter()
+        CFNotificationCenterAddObserver(center, Unmanaged.passUnretained(self).toOpaque(), { _, observer, _, _, _ in
+            guard let observer else { return }
+            let manager = Unmanaged<DatabaseManager>.fromOpaque(observer).takeUnretainedValue()
+            DispatchQueue.main.async { manager.refresh() }
+        }, CFNotificationName.didChangeClippings.rawValue, nil, .deliverImmediately)
     }
     
     public func prepare(completionHandler: @escaping (Result<Void, Error>) -> Void)
@@ -113,7 +119,11 @@ public class DatabaseManager
             
             guard !self.isStarted else { return finish(.success(())) }
             
-            self.persistentContainer.persistentStoreDescriptions.first?.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
+            for description in self.persistentContainer.persistentStoreDescriptions {
+                description.shouldMigrateStoreAutomatically = true
+                description.shouldInferMappingModelAutomatically = true
+                description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
+            }
             
             self.persistentContainer.loadPersistentStores { (description, error) in
                 let result = Result(description, error).map { _ in () }
@@ -172,24 +182,20 @@ public class DatabaseManager
         guard let description = DatabaseManager.shared.persistentContainer.persistentStoreDescriptions.first, description.type != NSInMemoryStoreType else { return }
         
         DatabaseManager.shared.persistentContainer.performBackgroundTask { (context) in
-            if let token = self.previousHistoryToken
-            {
-                let deleteHistoryRequest = NSPersistentHistoryChangeRequest.deleteHistory(before: token)
-                
-                do { try context.execute(deleteHistoryRequest) }
-                catch { print("Failed to delete persistent distory.", error) }
-            }
-            
+            // Do not prune transactions needed by another process's history token.
+
             do
             {
-                let fetchRequest = PasteboardItem.historyFetchRequest() as! NSFetchRequest<NSManagedObjectID>
-                fetchRequest.resultType = .managedObjectIDResultType
-                
-                let objectIDs = try context.fetch(fetchRequest)
-                
+                let fetchRequest = PasteboardItem.fetchRequest()
+                fetchRequest.predicate = NSPredicate(format: "isPinned == NO AND isMarkedForDeletion == NO")
+                fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \PasteboardItem.date, ascending: false)]
+                fetchRequest.fetchLimit = UserDefaults.shared.historyLimit.rawValue
+                let objectIDs = try context.fetch(fetchRequest).map { $0.objectID }
+
                 let deletionFetchRequest = PasteboardItem.fetchRequest() as NSFetchRequest<NSFetchRequestResult>
-                deletionFetchRequest.predicate = NSPredicate(format: "NOT (SELF IN %@)", objectIDs)
-                
+                let expired = objectIDs.isEmpty ? NSPredicate(format: "isPinned == NO") : NSPredicate(format: "isPinned == NO AND NOT (SELF IN %@)", objectIDs)
+                deletionFetchRequest.predicate = NSCompoundPredicate(orPredicateWithSubpredicates: [NSPredicate(format: "isMarkedForDeletion == YES"), expired])
+
                 let batchDeleteRequest = NSBatchDeleteRequest(fetchRequest: deletionFetchRequest)
                 batchDeleteRequest.resultType = .resultTypeObjectIDs
                 
@@ -214,6 +220,26 @@ public class DatabaseManager
 
 public extension DatabaseManager
 {
+    @MainActor
+    func updateClipping(_ item: PasteboardItem, pinned: Bool? = nil, delete: Bool = false) throws
+    {
+        guard let context = item.managedObjectContext, !item.isDeleted, !item.isMarkedForDeletion else {
+            throw PasteboardError.noItem
+        }
+        let oldPinned = item.isPinned
+        let oldDeleted = item.isMarkedForDeletion
+        if let pinned { item.isPinned = pinned }
+        if delete { item.isMarkedForDeletion = true; item.isPinned = false }
+        do { try context.save() }
+        catch {
+            item.isPinned = oldPinned
+            item.isMarkedForDeletion = oldDeleted
+            throw error
+        }
+        let center = CFNotificationCenterGetDarwinNotifyCenter()
+        CFNotificationCenterPostNotification(center, .didChangeClippings, nil, nil, true)
+    }
+
     func saveText(_ text: String, completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
         guard !text.isEmpty else { completionHandler(.failure(PasteboardError.noItem)); return }
@@ -293,6 +319,7 @@ public extension DatabaseManager
                     
                     let center = CFNotificationCenterGetDarwinNotifyCenter()
                     CFNotificationCenterPostNotification(center, .didChangePasteboard, nil, nil, true)
+                    CFNotificationCenterPostNotification(center, .didChangeClippings, nil, nil, true)
                     
                     DispatchQueue.main.async {
                         finish(.success(()))

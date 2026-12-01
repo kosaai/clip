@@ -28,6 +28,8 @@ public struct Keyboard: View
     @FetchRequest(fetchRequest: PasteboardItem.historyFetchRequest())
     private var pasteboardItems: FetchedResults<PasteboardItem>
     
+    @State private var activeMenu: NSManagedObjectID?
+    @State private var editError: String?
     @Environment(\.horizontalSizeClass)
     private var horizontalSizeClass
     
@@ -56,19 +58,19 @@ public struct Keyboard: View
                     Button(action: self.openSettings) {
                         Text("فتح الإعدادات")
                             .font(Font(UIFont.preferredFont(forTextStyle: .title3)))
-                            .foregroundColor(Color(.clipPink))
+                            .foregroundColor(Color.white)
                     }
                     
                     Button(action: self.pasteUUID) {
                         Text("لصق معرّف عشوائي")
                             .font(Font(UIFont.preferredFont(forTextStyle: .title3)))
-                            .foregroundColor(Color(.clipPink))
+                            .foregroundColor(Color.white)
                     }
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .padding()
             }
-            else if self.pasteboardItems.isEmpty
+            else if PasteboardItem.visibleHistory(Array(self.pasteboardItems)).isEmpty
             {
                 VStack(spacing: 16) {
                     Text("لا توجد مقاطع محفوظة")
@@ -81,17 +83,55 @@ public struct Keyboard: View
             }
             else
             {
-                let list = List(self.pasteboardItems, id: \.objectID) { (pasteboardItem) in
-                    Button(action: { self.paste(pasteboardItem) }) {
-                        ClippingCell(pasteboardItem: pasteboardItem)
+                let list = List(PasteboardItem.visibleHistory(Array(self.pasteboardItems)), id: \.objectID) { (pasteboardItem) in
+                    VStack(spacing: 6) {
+                        ClippingCell(pasteboardItem: pasteboardItem, darkCard: true)
+                            .contentShape(Rectangle())
+                            .gesture(LongPressGesture(minimumDuration: 0.45).exclusively(before: TapGesture()).onEnded { result in
+                                switch result {
+                                case .first:
+                                    withAnimation(.easeInOut(duration: 0.18)) {
+                                        activeMenu = activeMenu == pasteboardItem.objectID ? nil : pasteboardItem.objectID
+                                    }
+                                case .second:
+                                    if activeMenu != nil { activeMenu = nil }
+                                    else { self.paste(pasteboardItem) }
+                                }
+                            })
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { self.paste(pasteboardItem) }
+                            .accessibilityAction(named: Text(pasteboardItem.isPinned ? "إلغاء التثبيت" : "تثبيت")) {
+                                edit(pasteboardItem, pinned: !pasteboardItem.isPinned)
+                            }
+                            .accessibilityAction(named: Text("حذف")) { edit(pasteboardItem, delete: true) }
+                        if activeMenu == pasteboardItem.objectID {
+                            HStack {
+                                Button {
+                                    edit(pasteboardItem, pinned: !pasteboardItem.isPinned)
+                                } label: {
+                                    Label(pasteboardItem.isPinned ? "إلغاء التثبيت" : "تثبيت", systemImage: pasteboardItem.isPinned ? "pin.slash" : "pin")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                Button(role: .destructive) {
+                                    edit(pasteboardItem, delete: true)
+                                } label: {
+                                    Label("حذف", systemImage: "trash")
+                                        .frame(maxWidth: .infinity)
+                                }
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.bordered)
+                            .padding(6)
+                            .background(Color(white: 0.20), in: RoundedRectangle(cornerRadius: 16))
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(makeInsets())
                 }
-                .padding(.top, 8) // iPadOS sometimes places List too close to toolbar, so add padding.
+                .padding(.top, 8)
+                .padding(.bottom, self.needsInputModeSwitchKey ? 46 : 0) // iPadOS sometimes places List too close to toolbar, so add padding.
                 
                 if #available(iOS 16.4, *)
                 {
@@ -110,15 +150,29 @@ public struct Keyboard: View
                 let offset = (self.horizontalSizeClass == .regular) ? 16.0 : 8.0
                 
                 SwitchKeyboardButton(inputViewController: self.inputViewController,
-                                     tintColor: .clipPink,
+                                     tintColor: .white,
                                      configuration: .init(textStyle: .title2))
                     .fixedSize()
                     .padding(.horizontal, 4)
                     .padding(.vertical, 8)
                     .background(Blur())
-                    .blurStyle(.extraLight)
+                    .blurStyle(.dark)
                     .clipShape(Circle())
                     .offset(x: offset, y: -offset)
+            }
+        }
+        .background(Color(red: 0.12, green: 0.13, blue: 0.14))
+        .foregroundStyle(Color.white)
+        .environment(\.colorScheme, .dark)
+        .tint(.white)
+        .overlay(alignment: .top) {
+            if let editError {
+                Button { self.editError = nil } label: {
+                    Text("تعذّر تعديل المقطع: " + editError)
+                        .font(.caption)
+                        .padding(8)
+                        .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
+                }
             }
         }
         .environment(\.layoutDirection, .rightToLeft)
@@ -136,14 +190,25 @@ public struct Keyboard: View
     private func makeInsets() -> EdgeInsets
     {
         var insets = EdgeInsets()
-        insets.top = 8
-        insets.bottom = 8
+        insets.top = 6
+        insets.bottom = 6
+        insets.leading = 12
+        insets.trailing = 12
         return insets
     }
 }
 
 private extension Keyboard
 {
+    @MainActor
+    func edit(_ item: PasteboardItem, pinned: Bool? = nil, delete: Bool = false)
+    {
+        do {
+            try DatabaseManager.shared.updateClipping(item, pinned: pinned, delete: delete)
+            self.activeMenu = nil
+        } catch { self.editError = error.localizedDescription }
+    }
+
     func paste(_ pasteboardItem: PasteboardItem)
     {
         guard let text = pasteboardItem.preferredRepresentation?.stringValue else { return }

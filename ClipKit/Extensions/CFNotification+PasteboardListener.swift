@@ -10,6 +10,7 @@ import CoreFoundation
 
 public extension CFNotificationName
 {
+    static let didChangeClippings: CFNotificationName = CFNotificationName("com.rileytestut.Clip.DidChangeClippings" as CFString)
     static let didChangePasteboard: CFNotificationName = CFNotificationName("com.rileytestut.Clip.DidChangePasteboard" as CFString)
     
     static let ignoreNextPasteboardChange: CFNotificationName = CFNotificationName("com.rileytestut.Clip.IgnoreNextPasteboardChange" as CFString)

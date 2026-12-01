@@ -28,6 +28,7 @@ public class PasteboardItem: NSManagedObject, Identifiable
     /* Properties */
     @NSManaged public private(set) var date: Date
     @NSManaged public var isMarkedForDeletion: Bool
+    @NSManaged public var isPinned: Bool
     
     public var location: CLLocation? {
         get {
@@ -94,9 +95,15 @@ public extension PasteboardItem
     {
         let fetchRequest = PasteboardItem.fetchRequest() as NSFetchRequest<PasteboardItem>
         fetchRequest.predicate = NSPredicate(format: "%K == NO", #keyPath(PasteboardItem.isMarkedForDeletion))
-        fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \PasteboardItem.date, ascending: false)]
-        fetchRequest.fetchLimit = UserDefaults.shared.historyLimit.rawValue
+        fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \PasteboardItem.isPinned, ascending: false), NSSortDescriptor(keyPath: \PasteboardItem.date, ascending: false)]
         return fetchRequest
+    }
+
+    static func visibleHistory(_ items: [PasteboardItem]) -> [PasteboardItem]
+    {
+        let pinned = items.filter { $0.isPinned && !$0.isMarkedForDeletion }
+        let recent = items.lazy.filter { !$0.isPinned && !$0.isMarkedForDeletion }.prefix(UserDefaults.shared.historyLimit.rawValue)
+        return pinned + Array(recent)
     }
 }
 

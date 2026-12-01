@@ -229,9 +229,8 @@ extension HistoryViewController
     {
         guard let item = self.selectedItem else { return }
         
-        // Use the main view context so we can undo this operation easily.
-        // Saving a context can mess with its undo history, so we only save main context when we enter background.
-        item.isMarkedForDeletion = true
+        do { try DatabaseManager.shared.updateClipping(item, delete: true) }
+        catch { self.present(error) }
     }
     
     @objc func _share(_ sender: Any?)
@@ -290,9 +289,16 @@ private extension HistoryViewController
         self.tableView.keyboardDismissMode = .onDrag
     }
 
+    func isVisibleHistoryItem(_ item: PasteboardItem, at indexPath: IndexPath) -> Bool
+    {
+        if item.isPinned { return true }
+        let pinnedCount = self.dataSource?.fetchedResultsController.fetchedObjects?.prefix(while: { $0.isPinned }).count ?? 0
+        return indexPath.row < pinnedCount + UserDefaults.shared.historyLimit.rawValue
+    }
+
     func updateItemCount()
     {
-        let count = min(self.dataSource.fetchedResultsController.fetchedObjects?.count ?? 0, UserDefaults.shared.historyLimit.rawValue)
+        let count = PasteboardItem.visibleHistory(self.dataSource.fetchedResultsController.fetchedObjects ?? []).count
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "ar")
         self.itemCountLabel.text = (formatter.string(from: NSNumber(value: count)) ?? String(count)) + " عنصر"
@@ -316,7 +322,7 @@ private extension HistoryViewController
         // Filter only the retained history, using decoded representations for text and URLs.
         if !self.searchQuery.isEmpty {
             let context = DatabaseManager.shared.persistentContainer.viewContext
-            let items = (try? context.fetch(fetchRequest)) ?? []
+            let items = PasteboardItem.visibleHistory((try? context.fetch(fetchRequest)) ?? [])
             let matches = items.filter { item in
                 guard let representation = item.preferredRepresentation else { return false }
                 let value = representation.stringValue ?? representation.urlValue?.absoluteString ?? representation.attributedStringValue?.string ?? ""
@@ -368,6 +374,9 @@ private extension HistoryViewController
                 cell.contentLabel.isHidden = true
             }
             
+            if item.isPinned {
+                cell.titleLabel.text = (cell.titleLabel.text ?? "") + " · مثبّت"
+            }
             if UserDefaults.shared.showLocationIcon
             {
                 cell.locationButton.isHidden = (item.location == nil)
@@ -378,7 +387,7 @@ private extension HistoryViewController
                 cell.locationButton.isHidden = true
             }
             
-            if indexPath.row < UserDefaults.shared.historyLimit.rawValue
+            if self?.isVisibleHistoryItem(item, at: indexPath) ?? true
             {
                 cell.bottomConstraint.isActive = true
             }
@@ -628,9 +637,8 @@ extension HistoryViewController
     {
         // It's far *far* easier to simply set row height to 0 for cells beyond history limit
         // than to actually limit fetched results to the correct number live (with insertions and deletions).
-        guard indexPath.row < UserDefaults.shared.historyLimit.rawValue else { return 0.0 }
-        
         let item = self.dataSource.item(at: indexPath)
+        guard self.isVisibleHistoryItem(item, at: indexPath) else { return 0.0 }
         
         if let height = self.cachedHeights[item.objectID]
         {
@@ -661,6 +669,34 @@ extension HistoryViewController
         return size.height
     }
     
+    override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration?
+    {
+        let item = self.dataSource.item(at: indexPath)
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self, weak item] _ in
+            guard let self, let item else { return nil }
+            let pin = UIAction(title: item.isPinned ? "إلغاء التثبيت" : "تثبيت",
+                               image: UIImage(systemName: item.isPinned ? "pin.slash" : "pin")) { [weak self, weak item] _ in
+                guard let self, let item else { return }
+                do {
+                    try DatabaseManager.shared.updateClipping(item, pinned: !item.isPinned)
+                    self.cachedHeights.removeAll()
+                    self.updateItemCount()
+                } catch { self.present(error) }
+            }
+            let copy = UIAction(title: "نسخ", image: UIImage(systemName: "doc.on.doc")) { [weak self, weak item] _ in
+                guard let self, let item else { return }
+                self.selectedItem = item
+                self.copy(nil)
+            }
+            let delete = UIAction(title: "حذف", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self, weak item] _ in
+                guard let self, let item else { return }
+                self.selectedItem = item
+                self.delete(nil)
+            }
+            return UIMenu(children: [pin, copy, delete])
+        }
+    }
+
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath)
     {
         self.showMenu(at: indexPath)

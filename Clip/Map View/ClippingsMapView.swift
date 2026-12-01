@@ -36,7 +36,7 @@ struct ClippingsMapView: View
     var body: some View {
         Map(selection: $selectedItem) {
             // Must use \.self as keypath for selection to work
-            ForEach(pasteboardItems, id: \.self) { pasteboardItem in
+            ForEach(PasteboardItem.visibleHistory(Array(pasteboardItems)), id: \.self) { pasteboardItem in
                 if let location = pasteboardItem.location
                 {
                     Marker(pasteboardItem.date.formatted(.dateTime.day().month().year().hour().minute().locale(Locale(identifier: "ar"))), systemImage: "paperclip", coordinate: location.coordinate)

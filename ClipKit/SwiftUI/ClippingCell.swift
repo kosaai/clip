@@ -27,9 +27,12 @@ public struct ClippingCell: View
 {
     @ObservedObject var pasteboardItem: PasteboardItem
     
-    public init(pasteboardItem: PasteboardItem) 
+    private let darkCard: Bool
+
+    public init(pasteboardItem: PasteboardItem, darkCard: Bool = false)
     {
         self.pasteboardItem = pasteboardItem
+        self.darkCard = darkCard
     }
         
     public var body: some View {
@@ -39,6 +42,11 @@ public struct ClippingCell: View
         return Group {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
+                    if pasteboardItem.isPinned {
+                        Image(systemName: "pin.fill")
+                            .font(.caption)
+                            .accessibilityLabel("مثبّت")
+                    }
                     Text(representation?.type.localizedName ?? "غير معروف")
                         .font(.headline)
                     
@@ -48,7 +56,7 @@ public struct ClippingCell: View
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                .foregroundColor(Color(.clipPink))
+                .foregroundColor(darkCard ? .white : Color(.clipPink))
                 
                 if representation?.stringValue != nil
                 {
@@ -62,11 +70,12 @@ public struct ClippingCell: View
         }
         .environment(\.layoutDirection, .rightToLeft)
         .environment(\.locale, Locale(identifier: "ar"))
-        .background(Color.white)
-        .colorScheme(.light)
+        .background(darkCard ? Color(white: 0.20) : .white)
+        .foregroundStyle(darkCard ? Color.white : Color.black)
+        .environment(\.colorScheme, darkCard ? .dark : .light)
         .frame(minWidth: 0, maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.black.opacity(0.05)))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(darkCard ? Color.white.opacity(0.12) : Color.black.opacity(0.05)))
     }
 }
 
