@@ -150,7 +150,7 @@ struct SaveClippingIntent: AppIntent
     @MainActor
     func perform() async throws -> some IntentResult
     {
-        guard !content.isEmpty else { return .result() }
+        guard !content.isEmpty else { throw PasteboardError.noItem }
         // The shortcut must use the same database as Clip and its keyboard.
         guard Bundle.main.sharedAppGroupURL != nil else {
             throw PasteboardError.sharedStorageUnavailable
