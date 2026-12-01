@@ -67,7 +67,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
     {
         // This setup is shown only in a visible app scene, never by a background intent.
         guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 else { return }
-        guard !UserDefaults.standard.bool(forKey: "didShowAutomaticSavingSetupV1"),
+        guard !UserDefaults.standard.bool(forKey: "didShowAutomaticSavingSetupV2"),
               let root = self.window?.rootViewController,
               root.viewIfLoaded?.window != nil,
               root.presentedViewController == nil else { return }
@@ -75,7 +75,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         let controller = UIHostingController(rootView: AutomaticSavingSetupView())
         controller.modalPresentationStyle = .pageSheet
         root.present(controller, animated: true) {
-            UserDefaults.standard.set(true, forKey: "didShowAutomaticSavingSetupV1")
+            UserDefaults.standard.set(true, forKey: "didShowAutomaticSavingSetupV2")
         }
     }
 

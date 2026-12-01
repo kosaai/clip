@@ -6,6 +6,8 @@
 	<array>
 		<string>group.124fce365f1dcfe5.1</string>
 	</array>
+	<key>ClipAutomationShortcutURL</key>
+	<string>https://www.icloud.com/shortcuts/d054d915b3ee4997b59f5fc7f2bb805d</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
