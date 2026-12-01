@@ -30,6 +30,9 @@ class SettingsViewController: UITableViewController
         super.viewDidLoad()
         
         self.showLocationIconSwitch.isOn = UserDefaults.shared.showLocationIcon
+        self.showLocationIconSwitch.onTintColor = .clipPink
+        self.tableView.tintColor = .clipPink
+        self.tableView.backgroundColor = .systemGroupedBackground
     }
 
 }

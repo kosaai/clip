@@ -23,6 +23,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         // If using a storyboard, the `window` property will automatically be initialized and attached to the scene.
         // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
         guard let _ = (scene as? UIWindowScene) else { return }
+        self.window?.tintColor = .clipPink
         
         if let context = connectionOptions.urlContexts.first
         {
@@ -157,10 +158,10 @@ private struct AutomaticSavingSetupView: View
 
                     Text("جديد في آي أو إس ٢٧")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.pink)
+                        .foregroundStyle(Color(uiColor: .clipPink))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(Color.pink.opacity(0.10), in: Capsule())
+                        .background(Color(uiColor: .clipPink).opacity(0.10), in: Capsule())
 
                     Text("إضافة اختصار")
                         .font(.largeTitle.bold())
@@ -197,7 +198,7 @@ private struct AutomaticSavingSetupView: View
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .foregroundStyle(.white)
-                        .background(Color.pink, in: Capsule())
+                        .background(Color(uiColor: .clipPink), in: Capsule())
                 }
                 .buttonStyle(.plain)
 
@@ -249,7 +250,7 @@ private struct AutomaticSavingSetupView: View
     private var phonePreview: some View {
         ZStack(alignment: .top) {
             RoundedRectangle(cornerRadius: 38)
-                .fill(LinearGradient(colors: [.orange.opacity(0.22), .pink.opacity(0.33), Color(uiColor: .systemBackground)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(LinearGradient(colors: [Color.white, Color.gray.opacity(0.18), Color(uiColor: .systemBackground)], startPoint: .topLeading, endPoint: .bottomTrailing))
             RoundedRectangle(cornerRadius: 38)
                 .strokeBorder(Color.primary.opacity(0.8), lineWidth: 5)
             Capsule()
@@ -258,10 +259,11 @@ private struct AutomaticSavingSetupView: View
                 .padding(.top, 14)
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Image(systemName: "clipboard.fill")
-                        .font(.title2)
-                        .padding(10)
-                        .background(.white.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
+                    Image("OnboardingIcon")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                     Spacer()
                     Image(systemName: "ellipsis")
                 }
@@ -270,7 +272,7 @@ private struct AutomaticSavingSetupView: View
             }
             .foregroundStyle(.white)
             .padding(20)
-            .background(LinearGradient(colors: [.red.opacity(0.85), .pink], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26))
+            .background(LinearGradient(colors: [Color(uiColor: .clipPink), Color.black], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26))
             .padding(.horizontal, 28)
             .padding(.top, 98)
         }

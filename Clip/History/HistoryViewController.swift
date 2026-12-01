@@ -24,6 +24,9 @@ class HistoryViewController: UITableViewController
     private var navigationBarMaskView: UIView!
     private var navigationBarGradientView: GradientView!
     
+    private let searchBar = UISearchBar()
+    private let itemCountLabel = UILabel()
+    private var searchQuery = ""
     private var didWarnAboutSharedStorage = false
     private var didAddInitialLayoutConstraints = false
     private var cachedHeights = [NSManagedObjectID: CGFloat]()
@@ -53,7 +56,7 @@ class HistoryViewController: UITableViewController
     }
     
     override var preferredStatusBarStyle: UIStatusBarStyle {
-        return .lightContent
+        return .darkContent
     }
     
     override func viewDidLoad()
@@ -65,6 +68,9 @@ class HistoryViewController: UITableViewController
         self.extendedLayoutIncludesOpaqueBars = true
         
         self.tableView.backgroundView = self.makeGradientView()
+        self.tableView.indicatorStyle = .default
+        self.tableView.backgroundColor = UIColor(white: 0.95, alpha: 1)
+        self.configureHistoryHeader()
         
         self.updateDataSource()
         
@@ -96,11 +102,10 @@ class HistoryViewController: UITableViewController
         {
             if #available(iOS 13.0, *)
             {
-                let attributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.white]
+                let attributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.clipPink]
                 
                 let standardAppearance = navigationBar.standardAppearance
-                standardAppearance.configureWithOpaqueBackground()
-                standardAppearance.backgroundColor = .clipLightPink
+                standardAppearance.configureWithDefaultBackground()
                 standardAppearance.titleTextAttributes = attributes
                 standardAppearance.largeTitleTextAttributes = attributes
                 standardAppearance.shadowImage = nil
@@ -120,11 +125,17 @@ class HistoryViewController: UITableViewController
         
         if let tabBar = self.navigationController?.tabBarController?.tabBar
         {
+            tabBar.tintColor = .clipPink
+            tabBar.unselectedItemTintColor = .secondaryLabel
             let appearance = tabBar.standardAppearance
             tabBar.scrollEdgeAppearance = appearance
         }
         
         self.navigationController?.tabBarItem.image = UIImage(systemName: "list.bullet")
+        self.navigationController?.navigationBar.tintColor = .clipPink
+        self.navigationItem.rightBarButtonItem?.image = UIImage(systemName: "gearshape")
+        self.navigationItem.rightBarButtonItem?.tintColor = .clipPink
+        self.navigationItem.rightBarButtonItem?.accessibilityLabel = "الإعدادات"
         
         self.startUpdating()
     }
@@ -237,6 +248,56 @@ extension HistoryViewController
 
 private extension HistoryViewController
 {
+    func configureHistoryHeader()
+    {
+        let header = UIView(frame: CGRect(x: 0, y: 0, width: self.tableView.bounds.width, height: 126))
+        header.autoresizingMask = [.flexibleWidth]
+        let subtitle = UILabel()
+        subtitle.text = "كل ما تنسخه، في مكان واحد."
+        subtitle.font = .preferredFont(forTextStyle: .subheadline)
+        subtitle.textColor = .secondaryLabel
+        subtitle.adjustsFontForContentSizeCategory = true
+
+        self.searchBar.placeholder = "البحث في الحافظة"
+        self.searchBar.searchBarStyle = .minimal
+        self.searchBar.tintColor = .clipPink
+        self.searchBar.delegate = self
+        self.searchBar.searchTextField.backgroundColor = .white
+        self.searchBar.searchTextField.textAlignment = .natural
+        self.searchBar.searchTextField.layer.cornerRadius = 16
+        self.searchBar.searchTextField.clipsToBounds = true
+
+        let title = UILabel()
+        title.text = "المقاطع الأخيرة"
+        title.font = .preferredFont(forTextStyle: .headline)
+        self.itemCountLabel.font = .preferredFont(forTextStyle: .caption1)
+        self.itemCountLabel.textColor = .secondaryLabel
+        let row = UIStackView(arrangedSubviews: [title, UIView(), self.itemCountLabel])
+        row.axis = .horizontal
+        row.alignment = .center
+        let stack = UIStackView(arrangedSubviews: [subtitle, self.searchBar, row])
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 18),
+            stack.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -18),
+            stack.topAnchor.constraint(equalTo: header.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: header.bottomAnchor, constant: -8)
+        ])
+        self.tableView.tableHeaderView = header
+        self.tableView.keyboardDismissMode = .onDrag
+    }
+
+    func updateItemCount()
+    {
+        let count = min(self.dataSource.fetchedResultsController.fetchedObjects?.count ?? 0, UserDefaults.shared.historyLimit.rawValue)
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "ar")
+        self.itemCountLabel.text = (formatter.string(from: NSNumber(value: count)) ?? String(count)) + " عنصر"
+    }
+
     func subscribe()
     {
         //TODO: Uncomment once we can tell user to enable location for background execution.
@@ -252,6 +313,19 @@ private extension HistoryViewController
         let fetchRequest = PasteboardItem.historyFetchRequest()
         fetchRequest.returnsObjectsAsFaults = false
         fetchRequest.relationshipKeyPathsForPrefetching = [#keyPath(PasteboardItem.preferredRepresentation)]
+        // Filter only the retained history, using decoded representations for text and URLs.
+        if !self.searchQuery.isEmpty {
+            let context = DatabaseManager.shared.persistentContainer.viewContext
+            let items = (try? context.fetch(fetchRequest)) ?? []
+            let matches = items.filter { item in
+                guard let representation = item.preferredRepresentation else { return false }
+                let value = representation.stringValue ?? representation.urlValue?.absoluteString ?? representation.attributedStringValue?.string ?? ""
+                return value.range(of: self.searchQuery, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }.map { $0.objectID }
+            let originalPredicate = fetchRequest.predicate ?? NSPredicate(value: true)
+            let searchPredicate = matches.isEmpty ? NSPredicate(value: false) : NSPredicate(format: "SELF IN %@", matches)
+            fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [originalPredicate, searchPredicate])
+        }
         
         let dataSource = RSTFetchedResultsTableViewPrefetchingDataSource<PasteboardItem, UIImage>(fetchRequest: fetchRequest, managedObjectContext: DatabaseManager.shared.persistentContainer.viewContext)
         dataSource.cellConfigurationHandler = { [weak self] (cell, item, indexPath) in
@@ -260,6 +334,18 @@ private extension HistoryViewController
             cell.contentImageView.isHidden = true
             
             self?.updateDate(for: cell, item: item)
+            cell.onCopy = { [weak self, weak item] in
+                guard let self, let item else { return }
+                self.selectedItem = item
+                self.copy(nil)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+            cell.onDelete = { [weak self, weak item] in
+                guard let self, let item else { return }
+                self.selectedItem = item
+                self.delete(nil)
+                self.updateItemCount()
+            }
             
             if let representation = item.preferredRepresentation
             {
@@ -330,16 +416,13 @@ private extension HistoryViewController
         }
         
         let placeholderView = RSTPlaceholderView()
-        placeholderView.textLabel.text = NSLocalizedString("لا توجد مقاطع محفوظة", comment: "")
-        placeholderView.textLabel.textColor = .white
-        placeholderView.detailTextLabel.text = NSLocalizedString("ستظهر هنا العناصر التي نسختها إلى الحافظة.", comment: "")
-        placeholderView.detailTextLabel.textColor = .white
-        
-        let vibrancyView = UIVisualEffectView(effect: UIVibrancyEffect(blurEffect: UIBlurEffect(style: .dark)))
-        vibrancyView.contentView.addSubview(placeholderView, pinningEdgesWith: .zero)
+        placeholderView.textLabel.text = self.searchQuery.isEmpty ? "لا توجد مقاطع محفوظة" : "لا توجد نتائج"
+        placeholderView.textLabel.textColor = .clipPink
+        placeholderView.detailTextLabel.text = self.searchQuery.isEmpty ? "ستظهر هنا العناصر التي نسختها إلى الحافظة." : "جرّب البحث عن نص آخر."
+        placeholderView.detailTextLabel.textColor = .secondaryLabel
         
         let gradientView = self.makeGradientView()
-        gradientView.addSubview(vibrancyView, pinningEdgesWith: .zero)
+        gradientView.addSubview(placeholderView, pinningEdgesWith: .zero)
         dataSource.placeholderView = gradientView
         
         return dataSource
@@ -348,7 +431,7 @@ private extension HistoryViewController
     func makeGradientView() -> GradientView
     {
         let gradientView = GradientView()
-        gradientView.colors = [.clipLightPink, .clipPink]
+        gradientView.colors = [.white, UIColor(red: 0.91, green: 0.91, blue: 0.92, alpha: 1)]
         return gradientView
     }
     
@@ -359,7 +442,9 @@ private extension HistoryViewController
         self.dataSource = self.makeDataSource()
         self.tableView.dataSource = self.dataSource
         self.tableView.prefetchDataSource = self.dataSource
+        self.cachedHeights.removeAll()
         self.tableView.reloadData()
+        self.updateItemCount()
         
         self.startUpdating()
     }
@@ -450,6 +535,7 @@ private extension HistoryViewController
         self.updateTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] (timer) in
             guard let self = self else { return }
             
+            self.updateItemCount()
             for indexPath in self.tableView.indexPathsForVisibleRows ?? []
             {
                 guard let cell = self.tableView.cellForRow(at: indexPath) as? ClippingTableViewCell else { continue }
@@ -523,7 +609,7 @@ private extension HistoryViewController
     
     @objc func willEnterForeground(_ notification: Notification)
     {
-        self.startUpdating()
+        if !self.searchQuery.isEmpty { self.updateDataSource() } else { self.startUpdating() }
     }
     
     @objc func settingsDidChange(_ notification: Notification)
@@ -586,5 +672,20 @@ extension HistoryViewController: UIPopoverPresentationControllerDelegate
     func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle
     {
         return .none
+    }
+}
+
+
+extension HistoryViewController: UISearchBarDelegate
+{
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String)
+    {
+        self.searchQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.updateDataSource()
+    }
+
+    func searchBarSearchButtonClicked(_ searchBar: UISearchBar)
+    {
+        searchBar.resignFirstResponder()
     }
 }

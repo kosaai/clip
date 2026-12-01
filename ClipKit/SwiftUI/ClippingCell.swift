@@ -46,6 +46,7 @@ public struct ClippingCell: View
                                             
                     Text(dateString ?? "")
                         .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .foregroundColor(Color(.clipPink))
                 
@@ -56,15 +57,16 @@ public struct ClippingCell: View
                         .lineLimit(6)
                 }
             }
-            .padding(.horizontal, nil)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
         }
         .environment(\.layoutDirection, .rightToLeft)
         .environment(\.locale, Locale(identifier: "ar"))
         .background(Color.white)
         .colorScheme(.light)
         .frame(minWidth: 0, maxWidth: .infinity)
-        .cornerRadius(10)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.black.opacity(0.05)))
     }
 }
 
