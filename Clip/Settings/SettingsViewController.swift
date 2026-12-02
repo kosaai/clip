@@ -105,6 +105,7 @@ private struct SettingsPage: View
     @AppStorage("clipKeyboardAppearance", store: UserDefaults.shared) private var keyboardAppearance: ClipKeyboardAppearance = .light
     @AppStorage("historyLimit", store: UserDefaults.shared) private var historyLimit: Int = 25
     @AppStorage("showLocationIcon", store: UserDefaults.shared) private var showLocationIcon = true
+    @AppStorage("clipSaveImages", store: UserDefaults.shared) private var saveImages = true
     @State private var showShortcut = false
 
     var body: some View {
@@ -118,12 +119,16 @@ private struct SettingsPage: View
                     }
                     .pickerStyle(.navigationLink)
 
-                    Picker("المظهر", selection: $keyboardAppearance) {
-                        ForEach(ClipKeyboardAppearance.allCases) { appearance in
-                            Text(appearance.title).tag(appearance)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("المظهر")
+                        Picker("المظهر", selection: $keyboardAppearance) {
+                            ForEach(ClipKeyboardAppearance.allCases) { appearance in
+                                Text(appearance.title).tag(appearance)
+                            }
                         }
+                        .pickerStyle(.segmented)
+                        .accessibilityLabel("المظهر")
                     }
-                    .pickerStyle(.navigationLink)
 
                     Picker("بعد لصق النص", selection: $switchKeyboardAfterPaste) {
                         Text("الانتقال إلى اللوحة التالية").tag(true)
@@ -143,6 +148,7 @@ private struct SettingsPage: View
                         }
                     }
                     .pickerStyle(.navigationLink)
+                    Toggle("حفظ الصور المنسوخة", isOn: $saveImages)
                     Toggle("إظهار رموز الموقع", isOn: $showLocationIcon)
                     NavigationLink {
                         PinnedClippingsPage()
@@ -152,7 +158,7 @@ private struct SettingsPage: View
                 } header: {
                     Text("الحافظة")
                 } footer: {
-                    Text("العناصر المثبّتة لا تُحتسب ضمن الحد المحدد للمقاطع الأخيرة.")
+                    Text("العناصر المثبّتة لا تُحتسب ضمن الحد المحدد للمقاطع الأخيرة. إيقاف حفظ الصور يمنع حفظ الصور الجديدة دون حذف الصور السابقة.")
                 }
 
                 if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
