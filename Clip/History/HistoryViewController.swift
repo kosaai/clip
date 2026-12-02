@@ -16,7 +16,9 @@ import Roxas
 
 class HistoryViewController: UITableViewController
 {
-    private var dataSource: RSTFetchedResultsTableViewPrefetchingDataSource<PasteboardItem, UIImage>!
+    private var items: [PasteboardItem] = []
+    private var reloadPending = false
+    private var configureCell: ((ClippingTableViewCell, PasteboardItem, IndexPath) -> Void)!
     
     private let _undoManager = UndoManager()
     
@@ -64,6 +66,7 @@ class HistoryViewController: UITableViewController
         super.viewDidLoad()
         
         self.subscribe()
+        NotificationCenter.default.addObserver(self, selector: #selector(historyContextChanged), name: .NSManagedObjectContextObjectsDidChange, object: DatabaseManager.shared.persistentContainer.viewContext)
         
         self.extendedLayoutIncludesOpaqueBars = true
         
@@ -86,7 +89,7 @@ class HistoryViewController: UITableViewController
         NotificationCenter.default.addObserver(self, selector: #selector(HistoryViewController.settingsDidChange(_:)), name: SettingsViewController.settingsDidChangeNotification, object: nil)
         
         self.fetchLimitSettingObservation = UserDefaults.shared.observe(\.historyLimit) { [weak self] (defaults, change) in
-            self?.updateDataSource()
+            DispatchQueue.main.async { self?.scheduleReload() }
         }
         
         self.navigationBarGradientView = self.makeGradientView()
@@ -229,19 +232,14 @@ extension HistoryViewController
         guard let item = self.selectedItem else { return }
         
         self.selectedItem = nil
-        self.stopUpdating()
-        // Detach the live table before changing the fetched-results predicate.
-        self.tableView.dataSource = nil
-        self.tableView.prefetchDataSource = nil
-        self.dataSource = nil
         do { try DatabaseManager.shared.updateClipping(item, delete: true) }
         catch { self.present(error) }
-        self.updateDataSource()
+        self.scheduleReload()
     }
     
     @objc func _share(_ sender: Any?)
     {
-        guard let item = self.selectedItem, let indexPath = self.dataSource.fetchedResultsController.indexPath(forObject: item) else { return }
+        guard let item = self.selectedItem, let indexPath = self.items.firstIndex(where: { $0.objectID == item.objectID }).map { IndexPath(row: $0, section: 0) } else { return }
         
         let cell = self.tableView.cellForRow(at: indexPath)
         
@@ -297,15 +295,12 @@ private extension HistoryViewController
 
     func isVisibleHistoryItem(_ item: PasteboardItem, at indexPath: IndexPath) -> Bool
     {
-        if item.isPinned { return true }
-        let pinnedCount = self.dataSource?.fetchedResultsController.fetchedObjects?.prefix(while: { $0.isPinned }).count ?? 0
-        return indexPath.row < pinnedCount + UserDefaults.shared.historyLimit.rawValue
+        return true
     }
 
     func updateItemCount()
     {
-        guard let dataSource = self.dataSource else { return }
-        let count = PasteboardItem.visibleHistory(dataSource.fetchedResultsController.fetchedObjects ?? []).count
+        let count = self.items.count
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "ar")
         self.itemCountLabel.text = (formatter.string(from: NSNumber(value: count)) ?? String(count)) + " عنصر"
@@ -321,7 +316,7 @@ private extension HistoryViewController
         //    .store(in: &self.cancellables)
     }
     
-    func makeDataSource() -> RSTFetchedResultsTableViewPrefetchingDataSource<PasteboardItem, UIImage>
+    func loadItems()
     {
         let fetchRequest = PasteboardItem.historyFetchRequest()
         fetchRequest.returnsObjectsAsFaults = false
@@ -340,9 +335,8 @@ private extension HistoryViewController
             fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [originalPredicate, searchPredicate])
         }
         
-        let dataSource = RSTFetchedResultsTableViewPrefetchingDataSource<PasteboardItem, UIImage>(fetchRequest: fetchRequest, managedObjectContext: DatabaseManager.shared.persistentContainer.viewContext)
-        dataSource.cellConfigurationHandler = { [weak self] (cell, item, indexPath) in
-            let cell = cell as! ClippingTableViewCell
+        self.items = PasteboardItem.visibleHistory((try? DatabaseManager.shared.persistentContainer.viewContext.fetch(fetchRequest)) ?? [])
+        self.configureCell = { [weak self] (cell, item, indexPath) in
             cell.contentLabel.isHidden = false
             cell.contentImageView.isHidden = true
             cell.contentImageView.image = nil
@@ -407,19 +401,8 @@ private extension HistoryViewController
             }
         }
         
-        let placeholderView = RSTPlaceholderView()
-        placeholderView.textLabel.text = self.searchQuery.isEmpty ? "لا توجد مقاطع محفوظة" : "لا توجد نتائج"
-        placeholderView.textLabel.textColor = .clipPink
-        placeholderView.detailTextLabel.text = self.searchQuery.isEmpty ? "ستظهر هنا العناصر التي نسختها إلى الحافظة." : "جرّب البحث عن نص آخر."
-        placeholderView.detailTextLabel.textColor = .secondaryLabel
-        
-        let gradientView = self.makeGradientView()
-        gradientView.addSubview(placeholderView, pinningEdgesWith: .zero)
-        dataSource.placeholderView = gradientView
-        
-        return dataSource
     }
-    
+
     func makeGradientView() -> GradientView
     {
         let gradientView = GradientView()
@@ -431,8 +414,8 @@ private extension HistoryViewController
     {
         self.stopUpdating()
         
-        self.dataSource = self.makeDataSource()
-        self.tableView.dataSource = self.dataSource
+        self.loadItems()
+        self.tableView.dataSource = self
         self.tableView.prefetchDataSource = nil
         self.cachedHeights.removeAll()
         self.tableView.reloadData()
@@ -457,7 +440,8 @@ private extension HistoryViewController
     {
         guard let cell = self.tableView.cellForRow(at: indexPath) as? ClippingTableViewCell else { return }
         
-        let item = self.dataSource.item(at: indexPath)
+        guard self.items.indices.contains(indexPath.row) else { return }
+        let item = self.items[indexPath.row]
         self.selectedItem = item
         
         let targetRect = cell.clippingView.frame
@@ -473,7 +457,8 @@ private extension HistoryViewController
         let point = self.view.convert(sender.center, from: sender.superview!)
         guard let indexPath = self.tableView.indexPathForRow(at: point) else { return }
         
-        let item = self.dataSource.item(at: indexPath)
+        guard self.items.indices.contains(indexPath.row) else { return }
+        let item = self.items[indexPath.row]
         guard let location = item.location else { return }
         
         let geocoder = CLGeocoder()
@@ -532,9 +517,9 @@ private extension HistoryViewController
             {
                 guard let cell = self.tableView.cellForRow(at: indexPath) as? ClippingTableViewCell else { continue }
                 
-                guard let source = self.dataSource, let sections = source.fetchedResultsController.sections,
-                      sections.indices.contains(indexPath.section), indexPath.row < sections[indexPath.section].numberOfObjects else { continue }
-                let item = source.item(at: indexPath)
+                guard self.items.indices.contains(indexPath.row) else { continue }
+                let item = self.items[indexPath.row]
+                guard !item.isDeleted, !item.isMarkedForDeletion else { continue }
                 self.updateDate(for: cell, item: item)
             }
         }
@@ -618,13 +603,30 @@ private extension HistoryViewController
 
 extension HistoryViewController
 {
+    override func numberOfSections(in tableView: UITableView) -> Int { 1 }
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { items.count }
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: RSTCellContentGenericCellIdentifier, for: indexPath) as! ClippingTableViewCell
+        if items.indices.contains(indexPath.row), !items[indexPath.row].isDeleted, !items[indexPath.row].isMarkedForDeletion { configureCell(cell, items[indexPath.row], indexPath) }
+        return cell
+    }
+    @objc private func historyContextChanged() { scheduleReload() }
+    private func scheduleReload() {
+        guard !reloadPending else { return }
+        reloadPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.reloadPending = false
+            self.updateDataSource()
+        }
+    }
     override func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat
     {
         // It's far *far* easier to simply set row height to 0 for cells beyond history limit
         // than to actually limit fetched results to the correct number live (with insertions and deletions).
-        guard let source = self.dataSource, let sections = source.fetchedResultsController.sections,
-              sections.indices.contains(indexPath.section), indexPath.row < sections[indexPath.section].numberOfObjects else { return 0 }
-        let item = source.item(at: indexPath)
+        guard self.items.indices.contains(indexPath.row) else { return 0 }
+        let item = self.items[indexPath.row]
+        guard !item.isDeleted, !item.isMarkedForDeletion else { return 0 }
         guard self.isVisibleHistoryItem(item, at: indexPath) else { return 0.0 }
         
         if let height = self.cachedHeights[item.objectID]
@@ -651,7 +653,7 @@ extension HistoryViewController
         NSLayoutConstraint.activate([widthConstraint, heightConstraint])
         defer { NSLayoutConstraint.deactivate([widthConstraint, heightConstraint]) }
         
-        self.dataSource.cellConfigurationHandler(self.prototypeCell, item, indexPath)
+        self.configureCell(self.prototypeCell, item, indexPath)
         
         let size = self.prototypeCell.contentView.systemLayoutSizeFitting(
             CGSize(width: tableView.bounds.width, height: UIView.layoutFittingCompressedSize.height),
@@ -664,7 +666,8 @@ extension HistoryViewController
     
     override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration?
     {
-        let item = self.dataSource.item(at: indexPath)
+        guard self.items.indices.contains(indexPath.row) else { return nil }
+        let item = self.items[indexPath.row]
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self, weak item] _ in
             guard let self, let item else { return nil }
             let pin = UIAction(title: item.isPinned ? "إلغاء التثبيت" : "تثبيت",
