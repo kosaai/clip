@@ -8,6 +8,7 @@
 
 import UIKit
 import AppIntents
+import UniformTypeIdentifiers
 import UserNotifications
 import CoreLocation
 
@@ -166,7 +167,7 @@ struct SaveClippingIntent: AppIntent
                     DispatchQueue.main.async {
                         DatabaseManager.shared.saveText(self.content) { result in
                             switch result {
-                            case .success, .failure(PasteboardError.duplicateItem):
+                            case .success, .failure(PasteboardError.duplicateItem), .failure(PasteboardError.unsupportedItem):
                                 continuation.resume(returning: ())
                             case .failure(let error):
                                 continuation.resume(throwing: error)
@@ -192,5 +193,45 @@ struct ClipAppShortcuts: AppShortcutsProvider
             shortTitle: "حفظ مقطع",
             systemImageName: "clipboard"
         )
+    }
+}
+
+
+struct SaveImageClippingIntent: AppIntent {
+    static var title: LocalizedStringResource = "حفظ صورة"
+    static var description = IntentDescription("احفظ الصورة الأصلية من الاختصارات في الحافظة.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "الصورة", supportedContentTypes: [.image])
+    var image: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("حفظ الصورة \(\.$image) في كليب")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard Bundle.main.sharedAppGroupURL != nil else { throw PasteboardError.sharedStorageUnavailable }
+        UserDefaults.shared.registerAppDefaults()
+        guard UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true else { return .result() }
+        let data = image.data
+        let identifier = image.type?.identifier ?? UTType.image.identifier
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            DatabaseManager.shared.prepare { preparation in
+                switch preparation {
+                case .failure(let error): continuation.resume(throwing: error)
+                case .success:
+                    DispatchQueue.main.async {
+                        DatabaseManager.shared.saveImageData(data, typeIdentifier: identifier) { result in
+                            switch result {
+                            case .success, .failure(PasteboardError.duplicateItem): continuation.resume(returning: ())
+                            case .failure(let error): continuation.resume(throwing: error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return .result()
     }
 }
