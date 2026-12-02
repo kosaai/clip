@@ -143,8 +143,10 @@ public struct Keyboard: View
                         .contentShape(Rectangle())
                         .onTapGesture { closeMenu() }
                     menu(item)
+                        .environment(\.layoutDirection, .rightToLeft)
                         .frame(width: min(200, max(120, geometry.size.width - 24)))
                         .position(menuPosition(in: geometry.size))
+                        .environment(\.layoutDirection, .leftToRight)
                 }
 
                 if let editError {
@@ -176,22 +178,7 @@ public struct Keyboard: View
 
     private var toolbar: some View {
         HStack(spacing: 7) {
-            Button {
-                closeMenu()
-                DatabaseManager.shared.savePasteboard(location: nil) { result in
-                    if case .failure(let error) = result {
-                        if case PasteboardError.duplicateItem = error { return }
-                        editError = error.localizedDescription
-                    }
-                }
-            } label: {
-                HStack(spacing: 6) { Image(systemName: "plus"); Text("إضافة نسخة") }
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 34)
-                    .foregroundStyle(keyboardBackground)
-                    .background(keyboardForeground, in: RoundedRectangle(cornerRadius: 10))
-            }
-            .buttonStyle(.plain)
+            Spacer(minLength: 0)
             Button {
                 closeMenu()
                 withAnimation(motion) { grid.toggle() }
@@ -271,10 +258,11 @@ public struct Keyboard: View
                 .accessibilityAction(named: Text(item.isPinned ? "إلغاء التثبيت" : "تثبيت")) {
                     edit(item, pinned: !item.isPinned)
                 }
+                GeometryReader { buttonProxy in
                 Button {
                     if editing { edit(item, delete: true) }
                     else {
-                        menuAnchor = proxy.frame(in: .named("clipboardKeyboard"))
+                        menuAnchor = buttonProxy.frame(in: .named("clipboardKeyboard"))
                         withAnimation(motion) { activeMenu = item.objectID }
                     }
                 } label: {
@@ -287,6 +275,8 @@ public struct Keyboard: View
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(editing ? "حذف" : "خيارات المقطع")
+                }
+                .frame(width: grid ? 24 : 31, height: 44)
             }
             .padding(.horizontal, grid ? 8 : 10)
             .padding(.vertical, 7)
@@ -302,9 +292,9 @@ public struct Keyboard: View
         let maxX = max(minX, size.width - width / 2 - 8)
         let minY = min(height / 2 + 6, size.height / 2)
         let maxY = max(minY, size.height - height / 2 - 6)
-        let buttonX = menuAnchor.minX + (grid ? 20 : 25)
-        let buttonY = grid ? menuAnchor.minY + 29 : menuAnchor.midY
-        let proposedX = buttonX + width / 2 + 20 <= size.width - 8 ? buttonX + width / 2 + 20 : buttonX - width / 2 - 20
+        let buttonX = menuAnchor.midX
+        let buttonY = menuAnchor.midY
+        let proposedX = buttonX + width / 2 + menuAnchor.width / 2 + 4 <= size.width - 8 ? buttonX + width / 2 + menuAnchor.width / 2 + 4 : buttonX - width / 2 - menuAnchor.width / 2 - 4
         let proposedY = buttonY
         return CGPoint(x: min(maxX, max(minX, proposedX)),
                        y: min(maxY, max(minY, proposedY)))
