@@ -287,11 +287,15 @@ public extension DatabaseManager
                 itemProvider = provider
             }
 
+            let saveImages = UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true
+            if !saveImages && text == nil && UIPasteboard.general.hasImages { throw PasteboardError.unsupportedItem }
             let context = self.persistentContainer.newBackgroundContext()
             PasteboardItemRepresentation.representations(for: itemProvider, in: context) { (representations) in
                 do
                 {
-                    guard let pasteboardItem = PasteboardItem(representations: representations, context: context) else { throw PasteboardError.noItem }
+                    let allowedRepresentations = saveImages ? representations : representations.filter { $0.type != .image }
+                    if !saveImages { for representation in representations where representation.type == .image { context.delete(representation) } }
+                    guard let pasteboardItem = PasteboardItem(representations: allowedRepresentations, context: context) else { throw PasteboardError.noItem }
                     pasteboardItem.location = location
                     
                     
