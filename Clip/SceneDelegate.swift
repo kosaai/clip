@@ -24,6 +24,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
         guard let _ = (scene as? UIWindowScene) else { return }
         self.window?.tintColor = .clipPink
+        self.applyAppearance()
         
         if let context = connectionOptions.urlContexts.first
         {
@@ -31,11 +32,17 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         }
     }
 
+    private func applyAppearance() {
+        let appearance = UserDefaults.shared.clipKeyboardAppearance
+        self.window?.overrideUserInterfaceStyle = appearance == .system ? .unspecified : (appearance == .dark ? .dark : .light)
+    }
+
     func sceneWillEnterForeground(_ scene: UIScene)
     {
         // Called as the scene transitions from the background to the foreground.
         // Use this method to undo the changes made on entering the background.
         
+        self.applyAppearance()
         guard DatabaseManager.shared.isStarted else { return }
         
         DatabaseManager.shared.refresh()
