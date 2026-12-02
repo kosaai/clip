@@ -40,8 +40,8 @@ class ClippingTableViewCell: UITableViewCell
         self.clippingView.layer.cornerCurve = .continuous
         self.clippingView.layer.masksToBounds = true
         self.clippingView.layer.borderWidth = 1
-        self.clippingView.layer.borderColor = UIColor.white.cgColor
-        self.clippingView.backgroundColor = .white
+        self.clippingView.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+        self.clippingView.backgroundColor = .secondarySystemGroupedBackground
         self.clippingView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
         self.titleLabel.textColor = .clipPink
         self.dateLabel.textColor = .secondaryLabel
@@ -66,7 +66,7 @@ class ClippingTableViewCell: UITableViewCell
             let delete = UIButton(type: .system)
             var deleteConfig = UIButton.Configuration.filled()
             deleteConfig.title = "حذف"
-            deleteConfig.baseBackgroundColor = UIColor(white: 0.93, alpha: 1)
+            deleteConfig.baseBackgroundColor = .tertiarySystemFill
             deleteConfig.baseForegroundColor = .clipPink
             deleteConfig.cornerStyle = .large
             delete.configuration = deleteConfig
