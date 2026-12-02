@@ -76,7 +76,8 @@ extension SettingsViewController
         
         tableView.reloadData()
         
-        self.dismiss(animated: true, completion: nil)
+        tableView.deselectRow(at: indexPath, animated: true)
+        NotificationCenter.default.post(name: SettingsViewController.settingsDidChangeNotification, object: nil)
     }
 }
 
@@ -92,6 +93,7 @@ extension SettingsViewController
             .environment(\.layoutDirection, .rightToLeft)
             .environment(\.locale, Locale(identifier: "ar")))
         controller.modalPresentationStyle = .fullScreen
+        controller.isModalInPresentation = true
         controller.overrideUserInterfaceStyle = .unspecified
         return controller
     }
@@ -117,7 +119,7 @@ private struct SettingsPage: View
                             Text(size.title).tag(size)
                         }
                     }
-                    .pickerStyle(.navigationLink)
+                    .pickerStyle(.menu)
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("المظهر")
@@ -134,7 +136,7 @@ private struct SettingsPage: View
                         Text("الانتقال إلى اللوحة التالية").tag(true)
                         Text("البقاء في الحافظة").tag(false)
                     }
-                    .pickerStyle(.navigationLink)
+                    .pickerStyle(.menu)
                 } header: {
                     Text("لوحة المفاتيح")
                 } footer: {
@@ -147,7 +149,7 @@ private struct SettingsPage: View
                             Text("\(limit.rawValue.formatted(.number.locale(Locale(identifier: "ar")))) عنصر").tag(limit.rawValue)
                         }
                     }
-                    .pickerStyle(.navigationLink)
+                    .pickerStyle(.menu)
                     Toggle("حفظ الصور المنسوخة", isOn: $saveImages)
                     Toggle("إظهار رموز الموقع", isOn: $showLocationIcon)
                     NavigationLink {
