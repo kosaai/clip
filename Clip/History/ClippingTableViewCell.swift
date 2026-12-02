@@ -25,6 +25,11 @@ class ClippingTableViewCell: UITableViewCell
     var onCopy: (() -> Void)?
     var onDelete: (() -> Void)?
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        clippingView?.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+    }
+
     override func prepareForReuse()
     {
         super.prepareForReuse()
@@ -41,7 +46,14 @@ class ClippingTableViewCell: UITableViewCell
         self.clippingView.layer.masksToBounds = true
         self.clippingView.layer.borderWidth = 1
         self.clippingView.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
-        self.clippingView.backgroundColor = .secondarySystemGroupedBackground
+        self.clippingView.backgroundColor = UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.97, alpha: 1)
+        }
+        func clearEffects(_ view: UIView) {
+            if let effect = view as? UIVisualEffectView { effect.effect = nil; effect.backgroundColor = .clear }
+            for child in view.subviews { clearEffects(child) }
+        }
+        clearEffects(self.clippingView)
         self.clippingView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
         self.titleLabel.textColor = .clipPink
         self.dateLabel.textColor = .secondaryLabel
@@ -58,7 +70,7 @@ class ClippingTableViewCell: UITableViewCell
             var copyConfig = UIButton.Configuration.filled()
             copyConfig.title = "نسخ"
             copyConfig.baseBackgroundColor = .clipPink
-            copyConfig.baseForegroundColor = .white
+            copyConfig.baseForegroundColor = .systemBackground
             copyConfig.cornerStyle = .large
             copy.configuration = copyConfig
             copy.addAction(UIAction { [weak self] _ in self?.onCopy?() }, for: .touchUpInside)
