@@ -304,8 +304,8 @@ public extension DatabaseManager
                     
                     if let previousItem = try context.fetch(fetchRequest).first
                     {
-                        let representations = pasteboardItem.representations.reduce(into: [:], { ($0[$1.type] = $1.value as? NSObject) })
-                        let previousRepresentations = previousItem.representations.reduce(into: [:], { ($0[$1.type] = $1.value as? NSObject) })
+                        let representations = pasteboardItem.representations.reduce(into: [:], { ($0[$1.type] = ($1.type == .image ? $1.dataValue as NSObject? : $1.value as? NSObject)) })
+                        let previousRepresentations = previousItem.representations.reduce(into: [:], { ($0[$1.type] = ($1.type == .image ? $1.dataValue as NSObject? : $1.value as? NSObject)) })
 
                         guard representations != previousRepresentations else {
                             throw PasteboardError.duplicateItem
