@@ -10,6 +10,8 @@ import UIKit
 
 public extension UIColor
 {
-    static let clipPink = UIColor(named: "Pink", in: Bundle(for: DatabaseManager.self), compatibleWith: nil)!
+    static let clipPink = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? .white : UIColor(white: 0.12, alpha: 1)
+    }
     static let clipLightPink = UIColor(named: "LightPink", in: Bundle(for: DatabaseManager.self), compatibleWith: nil)!
 }
