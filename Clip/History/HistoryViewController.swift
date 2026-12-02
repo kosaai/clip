@@ -345,6 +345,8 @@ private extension HistoryViewController
             let cell = cell as! ClippingTableViewCell
             cell.contentLabel.isHidden = false
             cell.contentImageView.isHidden = true
+            cell.contentImageView.image = nil
+            cell.contentImageView.isIndicatingActivity = false
             
             self?.updateDate(for: cell, item: item)
             cell.onCopy = { [weak self, weak item] in
@@ -371,7 +373,8 @@ private extension HistoryViewController
                 case .image:
                     cell.contentLabel.isHidden = true
                     cell.contentImageView.isHidden = false
-                    cell.contentImageView.isIndicatingActivity = true
+                    cell.contentImageView.image = representation.thumbnail()
+                    cell.contentImageView.isIndicatingActivity = false
                 }
             }
             else
@@ -404,32 +407,6 @@ private extension HistoryViewController
             }
         }
         
-        dataSource.prefetchHandler = { (item, indexPath, completionHandler) in
-            guard let representation = item.preferredRepresentation, representation.type == .image else { return nil }
-            
-            return RSTBlockOperation() { (operation) in
-                guard let image = representation.imageValue?.resizing(toFill: CGSize(width: 500, height: 500)) else { return completionHandler(nil, nil) }
-                completionHandler(image, nil)
-            }
-        }
-        
-        dataSource.prefetchCompletionHandler = { (cell, image, indexPath, error) in
-            DispatchQueue.main.async {
-                let cell = cell as! ClippingTableViewCell
-
-                if let image = image
-                {
-                    cell.contentImageView.image = image
-                }
-                else
-                {
-                    cell.contentImageView.image = nil
-                }
-
-                cell.contentImageView.isIndicatingActivity = false
-            }
-        }
-        
         let placeholderView = RSTPlaceholderView()
         placeholderView.textLabel.text = self.searchQuery.isEmpty ? "لا توجد مقاطع محفوظة" : "لا توجد نتائج"
         placeholderView.textLabel.textColor = .clipPink
@@ -456,7 +433,7 @@ private extension HistoryViewController
         
         self.dataSource = self.makeDataSource()
         self.tableView.dataSource = self.dataSource
-        self.tableView.prefetchDataSource = self.dataSource
+        self.tableView.prefetchDataSource = nil
         self.cachedHeights.removeAll()
         self.tableView.reloadData()
         self.updateItemCount()
