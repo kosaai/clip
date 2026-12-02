@@ -310,7 +310,7 @@ public struct Keyboard: View
                 closeMenu()
                 paste(item)
             }
-            .disabled(item.preferredRepresentation?.stringValue == nil && item.preferredRepresentation?.imageValue == nil)
+            .disabled(item.preferredRepresentation?.stringValue == nil && item.preferredRepresentation?.type != .image)
             Divider()
             menuRow("حذف", icon: "trash") { edit(item, delete: true) }
         }
@@ -381,7 +381,7 @@ private struct KeyboardGridCard: View {
                     .frame(width: 30)
             }
             VStack(alignment: .leading, spacing: 3) {
-                if isImage, let image = item.preferredRepresentation?.imageValue {
+                if isImage, let image = item.preferredRepresentation?.thumbnail(maxPixelSize: 240) {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: compact ? 30 : 52)
                 } else {
                 Text(text)
