@@ -240,6 +240,11 @@ public extension DatabaseManager
         CFNotificationCenterPostNotification(center, .didChangeClippings, nil, nil, true)
     }
 
+    private func isImagePlaceholder(_ text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.range(of: #"(?i)^Clipboard\s+\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}[.:]\d{2}(?::\d{2})?$"#, options: .regularExpression) != nil
+    }
+
     func saveText(_ text: String, completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
         guard !text.isEmpty else { completionHandler(.failure(PasteboardError.noItem)); return }
@@ -277,6 +282,8 @@ public extension DatabaseManager
         do
         {
             guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else { throw PasteboardError.databaseUnavailable }
+            let saveImages = UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true
+            if !saveImages, let text, self.isImagePlaceholder(text) { throw PasteboardError.unsupportedItem }
             let itemProvider: NSItemProvider
             if let text = text {
                 itemProvider = NSItemProvider(object: text as NSString)
@@ -287,12 +294,15 @@ public extension DatabaseManager
                 itemProvider = provider
             }
 
-            let saveImages = UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true
             if !saveImages && text == nil && UIPasteboard.general.hasImages { throw PasteboardError.unsupportedItem }
             let context = self.persistentContainer.newBackgroundContext()
             PasteboardItemRepresentation.representations(for: itemProvider, in: context) { (representations) in
                 do
                 {
+                    if !saveImages && (representations.contains { $0.type == .image } || representations.contains { representation in
+                        guard let value = representation.stringValue else { return false }
+                        return self.isImagePlaceholder(value)
+                    }) { throw PasteboardError.unsupportedItem }
                     let allowedRepresentations = saveImages ? representations : representations.filter { $0.type != .image }
                     if !saveImages { for representation in representations where representation.type == .image { context.delete(representation) } }
                     guard let pasteboardItem = PasteboardItem(representations: allowedRepresentations, context: context) else { throw PasteboardError.noItem }
