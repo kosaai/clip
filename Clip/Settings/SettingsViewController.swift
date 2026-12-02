@@ -92,7 +92,7 @@ extension SettingsViewController
             .environment(\.layoutDirection, .rightToLeft)
             .environment(\.locale, Locale(identifier: "ar")))
         controller.modalPresentationStyle = .fullScreen
-        controller.overrideUserInterfaceStyle = .light
+        controller.overrideUserInterfaceStyle = .unspecified
         return controller
     }
 }
@@ -179,6 +179,7 @@ private struct SettingsPage: View
                 AutomaticSavingSetupView()
             }
         }
+        .preferredColorScheme(keyboardAppearance == .system ? nil : (keyboardAppearance == .dark ? .dark : .light))
         .environment(\.layoutDirection, .rightToLeft)
         .environment(\.locale, Locale(identifier: "ar"))
     }
