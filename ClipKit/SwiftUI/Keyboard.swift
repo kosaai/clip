@@ -178,12 +178,12 @@ public struct Keyboard: View
         HStack(spacing: 7) {
             Button {
                 closeMenu()
-                guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
-                let context = pasteboardItems.first?.managedObjectContext ?? DatabaseManager.shared.persistentContainer.viewContext
-                if pasteboardItems.contains(where: { !$0.isMarkedForDeletion && $0.preferredRepresentation?.stringValue == text }) { return }
-                _ = PasteboardItem.make(item: text as NSString, date: Date(), context: context)
-                do { try context.save() }
-                catch { editError = error.localizedDescription }
+                DatabaseManager.shared.savePasteboard(location: nil) { result in
+                    if case .failure(let error) = result {
+                        if case PasteboardError.duplicateItem = error { return }
+                        editError = error.localizedDescription
+                    }
+                }
             } label: {
                 HStack(spacing: 6) { Image(systemName: "plus"); Text("إضافة نسخة") }
                     .font(.system(size: 13, weight: .semibold))
@@ -316,11 +316,11 @@ public struct Keyboard: View
                 edit(item, pinned: !item.isPinned)
             }
             Divider()
-            menuRow("لصق", icon: "doc.on.doc") {
+            menuRow(item.preferredRepresentation?.type == .image ? "نسخ الصورة" : "لصق", icon: "doc.on.doc") {
                 closeMenu()
                 paste(item)
             }
-            .disabled(item.preferredRepresentation?.stringValue == nil)
+            .disabled(item.preferredRepresentation?.stringValue == nil && item.preferredRepresentation?.imageValue == nil)
             Divider()
             menuRow("حذف", icon: "trash") { edit(item, delete: true) }
         }
@@ -391,13 +391,17 @@ private struct KeyboardGridCard: View {
                     .frame(width: 30)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(isImage ? "صورة محفوظة" : text)
+                if isImage, let image = item.preferredRepresentation?.imageValue {
+                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: compact ? 30 : 52)
+                } else {
+                Text(text)
                     .font(.system(size: 14, weight: .medium))
                     .lineSpacing(2)
                     .lineLimit(compact ? 1 : 3)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, textDirection)
+                }
                 Text((item.isPinned ? "مثبّتة · " : "") + Self.timeFormatter.localizedString(for: item.date, relativeTo: Date()))
                     .font(.system(size: 10))
                     .lineLimit(1)
@@ -430,7 +434,13 @@ private extension Keyboard
 
     func paste(_ pasteboardItem: PasteboardItem)
     {
-        guard !pasteboardItem.isDeleted, !pasteboardItem.isMarkedForDeletion, let text = pasteboardItem.preferredRepresentation?.stringValue else { return }
+        guard !pasteboardItem.isDeleted, !pasteboardItem.isMarkedForDeletion else { return }
+        if pasteboardItem.preferredRepresentation?.type == .image {
+            UIPasteboard.general.copy(pasteboardItem)
+            self.inputViewController?.inputView?.playInputClick()
+            return
+        }
+        guard let text = pasteboardItem.preferredRepresentation?.stringValue else { return }
         
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterPostNotification(center, .ignoreNextPasteboardChange, nil, nil, true)
