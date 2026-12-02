@@ -173,6 +173,12 @@ private struct SettingsPage: View
                 }
             }
             .tint(Color(uiColor: .clipPink))
+            .onChange(of: keyboardAppearance) { _, appearance in
+                let style: UIUserInterfaceStyle = appearance == .system ? .unspecified : (appearance == .dark ? .dark : .light)
+                for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+                    for window in scene.windows { window.overrideUserInterfaceStyle = style }
+                }
+            }
             .onChange(of: historyLimit) { _, _ in notifyHistorySettingsChanged() }
             .onChange(of: showLocationIcon) { _, _ in notifyHistorySettingsChanged() }
             .sheet(isPresented: $showShortcut) {
