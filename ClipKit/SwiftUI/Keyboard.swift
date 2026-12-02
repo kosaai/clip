@@ -302,9 +302,11 @@ public struct Keyboard: View
         let maxX = max(minX, size.width - width / 2 - 8)
         let minY = min(height / 2 + 6, size.height / 2)
         let maxY = max(minY, size.height - height / 2 - 6)
-        let proposedY = menuAnchor.minY >= height + 8
-            ? menuAnchor.minY - height / 2 - 6 : menuAnchor.maxY + height / 2 + 6
-        return CGPoint(x: min(maxX, max(minX, menuAnchor.midX)),
+        let buttonX = menuAnchor.minX + (grid ? 20 : 25)
+        let buttonY = grid ? menuAnchor.minY + 29 : menuAnchor.midY
+        let proposedX = buttonX + width / 2 + 20 <= size.width - 8 ? buttonX + width / 2 + 20 : buttonX - width / 2 - 20
+        let proposedY = buttonY
+        return CGPoint(x: min(maxX, max(minX, proposedX)),
                        y: min(maxY, max(minY, proposedY)))
     }
 
