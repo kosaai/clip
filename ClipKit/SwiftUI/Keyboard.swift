@@ -41,6 +41,11 @@ public struct Keyboard: View
     private var pasteboardItems: FetchedResults<PasteboardItem>
 
     @State private var filter: ClipboardFilter = .all
+    @State private var grid = false
+    @State private var editing = false
+    @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86) }
     @State private var activeMenu: NSManagedObjectID?
     @State private var menuAnchor = CGRect.zero
     @State private var editError: String?
@@ -99,7 +104,7 @@ public struct Keyboard: View
                                         .frame(maxWidth: .infinity, minHeight: 65)
                                         .padding(8)
                                 } else {
-                                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: grid ? 2 : 1),
                                               alignment: .center, spacing: 8) {
                                         ForEach(filteredItems, id: \.objectID) { item in
                                             gridCard(item)
@@ -127,6 +132,9 @@ public struct Keyboard: View
                     }
                 }
                 .padding(.horizontal, 12)
+                .opacity(appeared || reduceMotion ? 1 : 0)
+                .offset(y: appeared || reduceMotion ? 0 : 14)
+                .onAppear { withAnimation(motion) { appeared = true } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(keyboardBackground)
 
@@ -167,29 +175,55 @@ public struct Keyboard: View
     }
 
     private var toolbar: some View {
-        HStack(spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(keyboardForeground)
-                Image(systemName: "doc.on.doc.fill")
-                    .font(.system(size: 16, weight: .semibold))
+        HStack(spacing: 7) {
+            Button {
+                closeMenu()
+                guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
+                let context = pasteboardItems.first?.managedObjectContext ?? DatabaseManager.shared.persistentContainer.viewContext
+                if pasteboardItems.contains(where: { !$0.isMarkedForDeletion && $0.preferredRepresentation?.stringValue == text }) { return }
+                _ = PasteboardItem.make(item: text as NSString, date: Date(), context: context)
+                do { try context.save() }
+                catch { editError = error.localizedDescription }
+            } label: {
+                Label("إضافة نسخة", systemImage: "plus")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 34)
                     .foregroundStyle(keyboardBackground)
+                    .background(keyboardForeground, in: RoundedRectangle(cornerRadius: 10))
             }
-            .frame(width: 29, height: 29)
-            .accessibilityHidden(true)
-            Text("الحافظة").font(.system(size: 17, weight: .bold))
-            Spacer(minLength: 0)
-            // Keep the system-required input-mode switch without a separate footer.
+            .buttonStyle(.plain)
+            Button {
+                closeMenu()
+                withAnimation(motion) { grid.toggle() }
+            } label: {
+                Image(systemName: grid ? "list.bullet" : "square.grid.2x2")
+                    .frame(width: 40, height: 34)
+                    .background(surface, in: RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("تغيير العرض")
+            Button {
+                closeMenu()
+                withAnimation(motion) { editing.toggle() }
+            } label: {
+                Label(editing ? "تم" : "تحرير", systemImage: editing ? "checkmark" : "pencil")
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 9)
+                    .frame(height: 34)
+                    .background(surface, in: RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
             if needsInputModeSwitchKey {
                 SwitchKeyboardButton(inputViewController: inputViewController,
-                                     tintColor: isDark ? .white : .clipPink,
+                                     tintColor: isDark ? .white : .black,
                                      configuration: .init(pointSize: 20))
-                    .frame(width: 29, height: 29)
+                    .frame(width: 34, height: 34)
+                    .background(surface, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityLabel("تبديل لوحة المفاتيح")
             }
         }
-        .padding(.horizontal, 3)
-        .padding(.top, 2)
-        .padding(.bottom, 5)
+        .padding(.top, 5)
+        .padding(.bottom, 7)
     }
 
     private var filters: some View {
@@ -197,7 +231,7 @@ public struct Keyboard: View
             ForEach(ClipboardFilter.allCases, id: \.self) { value in
                 Button {
                     closeMenu()
-                    withAnimation(.easeInOut(duration: 0.15)) { filter = value }
+                    withAnimation(motion) { filter = value }
                 } label: {
                     HStack(spacing: 4) {
                         if value == .pinned {
@@ -220,27 +254,39 @@ public struct Keyboard: View
 
     private func gridCard(_ item: PasteboardItem) -> some View {
         GeometryReader { proxy in
-            KeyboardGridCard(item: item, dark: isDark)
-                .contentShape(Rectangle())
-                .gesture(LongPressGesture(minimumDuration: 0.45, maximumDistance: 10)
-                    .exclusively(before: TapGesture())
-                    .onEnded { result in
-                        switch result {
-                        case .first:
-                            menuAnchor = proxy.frame(in: .named("clipboardKeyboard"))
-                            withAnimation(.easeInOut(duration: 0.15)) { activeMenu = item.objectID }
-                        case .second:
-                            paste(item)
-                        }
-                    })
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { paste(item) }
+            HStack(spacing: 7) {
+                Button {
+                    if editing {
+                        menuAnchor = proxy.frame(in: .named("clipboardKeyboard"))
+                        withAnimation(motion) { activeMenu = item.objectID }
+                    } else { paste(item) }
+                } label: {
+                    KeyboardGridCard(item: item, dark: isDark, compact: !grid)
+                }
+                .buttonStyle(.plain)
                 .accessibilityAction(named: Text(item.isPinned ? "إلغاء التثبيت" : "تثبيت")) {
                     edit(item, pinned: !item.isPinned)
                 }
-                .accessibilityAction(named: Text("حذف")) { edit(item, delete: true) }
+                Button {
+                    if editing { edit(item, delete: true) }
+                    else {
+                        menuAnchor = proxy.frame(in: .named("clipboardKeyboard"))
+                        withAnimation(motion) { activeMenu = item.objectID }
+                    }
+                } label: {
+                    Image(systemName: editing ? "minus.circle.fill" : "ellipsis.circle")
+                        .font(.system(size: 22))
+                        .foregroundStyle(editing ? Color.red : keyboardForeground)
+                        .frame(width: 34, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(editing ? "حذف" : "خيارات المقطع")
+            }
+            .padding(.horizontal, 7)
+            .background(surface, in: RoundedRectangle(cornerRadius: 12))
         }
-        .frame(height: 108)
+        .frame(height: grid ? 100 : 59)
     }
 
     private func menuPosition(in size: CGSize) -> CGPoint {
@@ -273,7 +319,7 @@ public struct Keyboard: View
         .background(keyboardBackground.opacity(0.98), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(border))
         .shadow(color: Color.black.opacity(0.19), radius: 14, y: 5)
-        .transition(.scale(scale: 0.95).combined(with: .opacity))
+        .transition(.offset(y: reduceMotion ? 0 : 10).combined(with: .opacity))
     }
 
     private func menuRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -307,6 +353,7 @@ public struct Keyboard: View
 private struct KeyboardGridCard: View {
     @ObservedObject var item: PasteboardItem
     let dark: Bool
+    var compact = false
 
     private var text: String { item.preferredRepresentation?.stringValue ?? "" }
     private var textDirection: LayoutDirection {
@@ -328,7 +375,7 @@ private struct KeyboardGridCard: View {
         let isImage = item.preferredRepresentation?.type == .image
         let type = link ? "رابط" : (isImage ? "صورة" : "نص")
         let icon = item.isPinned ? "pin.fill" : (link ? "link" : (isImage ? "photo" : "doc.on.doc"))
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: compact ? 3 : 8) {
             HStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 11, weight: .semibold))
                 Text(type).font(.system(size: 11, weight: .semibold))
@@ -346,7 +393,7 @@ private struct KeyboardGridCard: View {
                 Text(text)
                     .font(.system(size: 13))
                     .lineSpacing(3)
-                    .lineLimit(3)
+                    .lineLimit(compact ? 1 : 3)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, textDirection)
@@ -354,8 +401,8 @@ private struct KeyboardGridCard: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(dark ? Color.white : Color.black)
-        .padding(.horizontal, 11)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 5)
+        .padding(.vertical, compact ? 5 : 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(dark ? Color(white: item.isPinned ? 0.25 : 0.19) : Color(white: item.isPinned ? 0.94 : 0.965),
                     in: RoundedRectangle(cornerRadius: 17, style: .continuous))
