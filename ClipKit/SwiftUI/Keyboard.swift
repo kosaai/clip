@@ -185,7 +185,7 @@ public struct Keyboard: View
                 do { try context.save() }
                 catch { editError = error.localizedDescription }
             } label: {
-                Label("إضافة نسخة", systemImage: "plus")
+                HStack(spacing: 6) { Image(systemName: "plus"); Text("إضافة نسخة") }
                     .font(.system(size: 13, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 34)
                     .foregroundStyle(keyboardBackground)
@@ -196,9 +196,10 @@ public struct Keyboard: View
                 closeMenu()
                 withAnimation(motion) { grid.toggle() }
             } label: {
-                Image(systemName: grid ? "list.bullet" : "square.grid.2x2")
+                Image(systemName: "square.grid.2x2")
+                    .foregroundStyle(grid ? keyboardBackground : keyboardForeground)
                     .frame(width: 40, height: 34)
-                    .background(surface, in: RoundedRectangle(cornerRadius: 10))
+                    .background(grid ? keyboardForeground : surface, in: RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("تغيير العرض")
@@ -241,13 +242,16 @@ public struct Keyboard: View
                     }
                     .padding(.horizontal, 15)
                     .frame(height: 29)
-                    .foregroundStyle(filter == value ? keyboardBackground : keyboardForeground)
-                    .background(filter == value ? keyboardForeground : surface, in: Capsule())
+                    .foregroundStyle(filter == value ? keyboardForeground : muted)
+                    .background(filter == value ? surface : Color.clear, in: RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(filter == value ? .isSelected : [])
             }
             Spacer(minLength: 0)
+            Text("\(filteredItems.count) نسخة")
+                .font(.system(size: 10))
+                .foregroundStyle(muted)
         }
         .padding(.bottom, 5)
     }
@@ -277,16 +281,18 @@ public struct Keyboard: View
                     Image(systemName: editing ? "minus.circle.fill" : "ellipsis.circle")
                         .font(.system(size: 22))
                         .foregroundStyle(editing ? Color.red : keyboardForeground)
-                        .frame(width: 34, height: 44)
+                        .frame(width: grid ? 24 : 31, height: 44)
+                        .frame(maxHeight: .infinity, alignment: grid ? .top : .center)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(editing ? "حذف" : "خيارات المقطع")
             }
-            .padding(.horizontal, 7)
+            .padding(.horizontal, grid ? 8 : 10)
+            .padding(.vertical, 7)
             .background(surface, in: RoundedRectangle(cornerRadius: 12))
         }
-        .frame(height: grid ? 100 : 59)
+        .frame(height: grid ? 99 : 61)
     }
 
     private func menuPosition(in size: CGSize) -> CGPoint {
@@ -375,39 +381,32 @@ private struct KeyboardGridCard: View {
         let isImage = item.preferredRepresentation?.type == .image
         let type = link ? "رابط" : (isImage ? "صورة" : "نص")
         let icon = item.isPinned ? "pin.fill" : (link ? "link" : (isImage ? "photo" : "doc.on.doc"))
-        VStack(alignment: .leading, spacing: compact ? 3 : 8) {
-            HStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 11, weight: .semibold))
-                Text(type).font(.system(size: 11, weight: .semibold))
-                Spacer(minLength: 3)
-                Text(Self.timeFormatter.localizedString(for: item.date, relativeTo: Date()))
-                    .font(.system(size: 10))
-                    .lineLimit(1)
-                    .foregroundStyle(dark ? Color(white: 0.68) : Color(white: 0.42))
+        HStack(spacing: 10) {
+            if compact {
+                Image(systemName: icon)
+                    .font(.system(size: 18))
+                    .foregroundStyle(dark ? Color(white: 0.62) : Color(white: 0.55))
+                    .frame(width: 30)
             }
-            .foregroundStyle(dark ? Color(white: 0.83) : Color(white: 0.33))
-            if isImage {
-                Label("صورة محفوظة", systemImage: "photo")
-                    .font(.system(size: 13))
-            } else {
-                Text(text)
-                    .font(.system(size: 13))
-                    .lineSpacing(3)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(isImage ? "صورة محفوظة" : text)
+                    .font(.system(size: 14, weight: .medium))
+                    .lineSpacing(2)
                     .lineLimit(compact ? 1 : 3)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, textDirection)
+                Text((item.isPinned ? "مثبّتة · " : "") + Self.timeFormatter.localizedString(for: item.date, relativeTo: Date()))
+                    .font(.system(size: 10))
+                    .lineLimit(1)
+                    .foregroundStyle(dark ? Color(white: 0.62) : Color(white: 0.48))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !compact { Spacer(minLength: 0) }
             }
-            Spacer(minLength: 0)
         }
         .foregroundStyle(dark ? Color.white : Color.black)
-        .padding(.horizontal, 5)
-        .padding(.vertical, compact ? 5 : 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(dark ? Color(white: item.isPinned ? 0.25 : 0.19) : Color(white: item.isPinned ? 0.94 : 0.965),
-                    in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
-            .strokeBorder(dark ? Color.white.opacity(item.isPinned ? 0.35 : 0.12) : Color.black.opacity(item.isPinned ? 0.26 : 0.07)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .leading : .topLeading)
+        .contentShape(Rectangle())
         .clipped()
         .accessibilityLabel((item.isPinned ? "مثبّت، " : "") + type + "، " + text)
     }
