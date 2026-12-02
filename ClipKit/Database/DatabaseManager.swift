@@ -8,6 +8,8 @@
 
 import CoreData
 import CoreLocation
+import UIKit
+import UniformTypeIdentifiers
 
 import Roxas
 
@@ -251,21 +253,32 @@ public extension DatabaseManager
         self.saveItem(text: text, location: nil, completionHandler: completionHandler)
     }
 
+    func saveImageData(_ data: Data, typeIdentifier: String, completionHandler: @escaping (Result<Void, Error>) -> Void) {
+        guard UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true else { completionHandler(.success(())); return }
+        guard !data.isEmpty, data.count <= UserDefaults.shared.maximumClippingSize else { completionHandler(.failure(PasteboardError.unsupportedImageFormat)); return }
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: typeIdentifier, visibility: .all) { callback in
+            callback(data, nil)
+            return nil
+        }
+        self.saveItem(text: nil, location: nil, suppliedProvider: provider, completionHandler: completionHandler)
+    }
+
     func savePasteboard(location: CLLocation?, completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
         self.saveItem(text: nil, location: location, completionHandler: completionHandler)
     }
 
-    private func saveItem(text: String?, location: CLLocation?, completionHandler: @escaping (Result<Void, Error>) -> Void)
+    private func saveItem(text: String?, location: CLLocation?, suppliedProvider: NSItemProvider? = nil, completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
         guard Thread.isMainThread else {
-            DispatchQueue.main.async { self.saveItem(text: text, location: location, completionHandler: completionHandler) }
+            DispatchQueue.main.async { self.saveItem(text: text, location: location, suppliedProvider: suppliedProvider, completionHandler: completionHandler) }
             return
         }
         // Keep one asynchronous save in flight per process. The clipboard is
         // sampled when each queued legacy save starts. Intent text is captured.
         if self.isSavingClipboard {
-            self.pendingSaves.append { self.saveItem(text: text, location: location, completionHandler: completionHandler) }
+            self.pendingSaves.append { self.saveItem(text: text, location: location, suppliedProvider: suppliedProvider, completionHandler: completionHandler) }
             return
         }
         self.isSavingClipboard = true
@@ -283,18 +296,20 @@ public extension DatabaseManager
         {
             guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else { throw PasteboardError.databaseUnavailable }
             let saveImages = UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true
-            if !saveImages, let text, self.isImagePlaceholder(text) { throw PasteboardError.unsupportedItem }
+            if let text, self.isImagePlaceholder(text) { throw PasteboardError.unsupportedItem }
             let itemProvider: NSItemProvider
-            if let text = text {
+            if let suppliedProvider {
+                itemProvider = suppliedProvider
+            } else if let text = text {
                 itemProvider = NSItemProvider(object: text as NSString)
             } else {
                 guard !UIPasteboard.general.hasColors else { throw PasteboardError.unsupportedItem }
-                guard let provider = UIPasteboard.general.itemProviders.first else { throw PasteboardError.noItem }
+                guard let provider = (saveImages ? UIPasteboard.general.itemProviders.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }) : nil) ?? UIPasteboard.general.itemProviders.first else { throw PasteboardError.noItem }
                 guard !provider.registeredTypeIdentifiers.contains(UTI.clipping) else { throw PasteboardError.duplicateItem }
                 itemProvider = provider
             }
 
-            if !saveImages && text == nil && UIPasteboard.general.hasImages { throw PasteboardError.unsupportedItem }
+            if !saveImages && suppliedProvider == nil && text == nil && UIPasteboard.general.hasImages { throw PasteboardError.unsupportedItem }
             let context = self.persistentContainer.newBackgroundContext()
             PasteboardItemRepresentation.representations(for: itemProvider, in: context) { (representations) in
                 do
@@ -303,8 +318,11 @@ public extension DatabaseManager
                         guard let value = representation.stringValue else { return false }
                         return self.isImagePlaceholder(value)
                     }) { throw PasteboardError.unsupportedItem }
-                    let allowedRepresentations = saveImages ? representations : representations.filter { $0.type != .image }
-                    if !saveImages { for representation in representations where representation.type == .image { context.delete(representation) } }
+                    let allowedRepresentations = representations.filter { representation in
+                        if representation.type == .image { return saveImages }
+                        return !(representation.stringValue.map { self.isImagePlaceholder($0) } ?? false)
+                    }
+                    for representation in representations where !allowedRepresentations.contains(representation) { context.delete(representation) }
                     guard let pasteboardItem = PasteboardItem(representations: allowedRepresentations, context: context) else { throw PasteboardError.noItem }
                     pasteboardItem.location = location
                     
