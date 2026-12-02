@@ -56,7 +56,7 @@ class HistoryViewController: UITableViewController
     }
     
     override var preferredStatusBarStyle: UIStatusBarStyle {
-        return .darkContent
+        return traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
     }
     
     override func viewDidLoad()
@@ -69,7 +69,7 @@ class HistoryViewController: UITableViewController
         
         self.tableView.backgroundView = self.makeGradientView()
         self.tableView.indicatorStyle = .default
-        self.tableView.backgroundColor = UIColor(white: 0.95, alpha: 1)
+        self.tableView.backgroundColor = .systemGroupedBackground
         self.configureHistoryHeader()
         
         self.updateDataSource()
@@ -141,6 +141,15 @@ class HistoryViewController: UITableViewController
         self.startUpdating()
     }
     
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+            tableView.backgroundView = makeGradientView()
+            setNeedsStatusBarAppearanceUpdate()
+            tableView.reloadData()
+        }
+    }
+
     override func viewDidAppear(_ animated: Bool)
     {
         super.viewDidAppear(animated)
@@ -252,7 +261,7 @@ private extension HistoryViewController
         self.searchBar.searchBarStyle = .minimal
         self.searchBar.tintColor = .clipPink
         self.searchBar.delegate = self
-        self.searchBar.searchTextField.backgroundColor = .white
+        self.searchBar.searchTextField.backgroundColor = .secondarySystemGroupedBackground
         self.searchBar.searchTextField.textAlignment = .natural
         self.searchBar.searchTextField.layer.cornerRadius = 16
         self.searchBar.searchTextField.clipsToBounds = true
@@ -431,7 +440,7 @@ private extension HistoryViewController
     func makeGradientView() -> GradientView
     {
         let gradientView = GradientView()
-        gradientView.colors = [.white, UIColor(red: 0.91, green: 0.91, blue: 0.92, alpha: 1)]
+        gradientView.colors = [.systemBackground, .systemGroupedBackground]
         return gradientView
     }
     
