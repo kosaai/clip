@@ -72,13 +72,12 @@ class HistoryViewController: UITableViewController
         self.tableView.backgroundColor = .systemGroupedBackground
         self.configureHistoryHeader()
         
-        self.updateDataSource()
-        
         self.tableView.contentInset.top = 8
         self.tableView.estimatedRowHeight = 0
         
         self.prototypeCell = ClippingTableViewCell.instantiate(with: ClippingTableViewCell.nib!)
         self.tableView.register(ClippingTableViewCell.nib, forCellReuseIdentifier: RSTCellContentGenericCellIdentifier)
+        self.updateDataSource()
         
         DatabaseManager.shared.persistentContainer.viewContext.undoManager = self.undoManager
         
@@ -229,8 +228,15 @@ extension HistoryViewController
     {
         guard let item = self.selectedItem else { return }
         
+        self.selectedItem = nil
+        self.stopUpdating()
+        // Detach the live table before changing the fetched-results predicate.
+        self.tableView.dataSource = nil
+        self.tableView.prefetchDataSource = nil
+        self.dataSource = nil
         do { try DatabaseManager.shared.updateClipping(item, delete: true) }
         catch { self.present(error) }
+        self.updateDataSource()
     }
     
     @objc func _share(_ sender: Any?)
@@ -298,7 +304,8 @@ private extension HistoryViewController
 
     func updateItemCount()
     {
-        let count = PasteboardItem.visibleHistory(self.dataSource.fetchedResultsController.fetchedObjects ?? []).count
+        guard let dataSource = self.dataSource else { return }
+        let count = PasteboardItem.visibleHistory(dataSource.fetchedResultsController.fetchedObjects ?? []).count
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "ar")
         self.itemCountLabel.text = (formatter.string(from: NSNumber(value: count)) ?? String(count)) + " عنصر"
@@ -350,7 +357,6 @@ private extension HistoryViewController
                 guard let self, let item else { return }
                 self.selectedItem = item
                 self.delete(nil)
-                self.updateItemCount()
             }
             
             if let representation = item.preferredRepresentation
@@ -549,7 +555,9 @@ private extension HistoryViewController
             {
                 guard let cell = self.tableView.cellForRow(at: indexPath) as? ClippingTableViewCell else { continue }
                 
-                let item = self.dataSource.item(at: indexPath)
+                guard let source = self.dataSource, let sections = source.fetchedResultsController.sections,
+                      sections.indices.contains(indexPath.section), indexPath.row < sections[indexPath.section].numberOfObjects else { continue }
+                let item = source.item(at: indexPath)
                 self.updateDate(for: cell, item: item)
             }
         }
@@ -637,7 +645,9 @@ extension HistoryViewController
     {
         // It's far *far* easier to simply set row height to 0 for cells beyond history limit
         // than to actually limit fetched results to the correct number live (with insertions and deletions).
-        let item = self.dataSource.item(at: indexPath)
+        guard let source = self.dataSource, let sections = source.fetchedResultsController.sections,
+              sections.indices.contains(indexPath.section), indexPath.row < sections[indexPath.section].numberOfObjects else { return 0 }
+        let item = source.item(at: indexPath)
         guard self.isVisibleHistoryItem(item, at: indexPath) else { return 0.0 }
         
         if let height = self.cachedHeights[item.objectID]
