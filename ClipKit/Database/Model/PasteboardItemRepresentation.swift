@@ -9,6 +9,7 @@
 import UIKit
 import CoreData
 import UniformTypeIdentifiers
+import ImageIO
 
 extension PasteboardItemRepresentation
 {
@@ -224,6 +225,19 @@ public extension PasteboardItemRepresentation
         }
     }
     
+    func thumbnail(maxPixelSize: Int = 500) -> UIImage? {
+        guard let data = self.data,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
     var imageValue: UIImage? {
         guard let data = self.data, let image = UIImage(data: data) else { return nil }
         return image
