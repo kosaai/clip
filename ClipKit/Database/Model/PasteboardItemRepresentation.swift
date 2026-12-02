@@ -94,7 +94,7 @@ public class PasteboardItemRepresentation: NSManagedObject
                     {
                     case .failure(let error): print(error)
                     case .success(let text):
-                        let representation = PasteboardItemRepresentation(uti: uti.identifier, text: text as! String, context: context)
+                        let representation = PasteboardItemRepresentation(uti: uti.identifier, text: (text as? String) ?? "", context: context)
                         representations.append(representation)
                     }
                     
@@ -123,28 +123,19 @@ public class PasteboardItemRepresentation: NSManagedObject
             }
         }
         
-        let supportedImageUTIs = [UTType.png, UTType.jpeg, UTType.image]
-        if let uti = supportedImageUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0.identifier) }), itemProvider.canLoadObject(ofClass: UIImage.self)
-        {
+        let imageIdentifier = itemProvider.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .image) == true }
+        if (UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true), let identifier = imageIdentifier {
             dispatchGroup.enter()
-            
-            itemProvider.loadDataRepresentation(forTypeIdentifier: uti.identifier) { (data, error) in
+            itemProvider.loadDataRepresentation(forTypeIdentifier: identifier) { data, error in
                 context.perform {
-                    switch Result(data, error)
-                    {
-                    case .failure(let error): print(error)
-                    case .success(let data):
-                        guard data.count <= UserDefaults.shared.maximumClippingSize else { break }
-                        
-                        let representation = PasteboardItemRepresentation(uti: uti.identifier, data: data, type: .image, context: context)
-                        representations.append(representation)
-                    }
-                    
-                    dispatchGroup.leave()
+                    defer { dispatchGroup.leave() }
+                    guard let data, data.count <= UserDefaults.shared.maximumClippingSize,
+                          CGImageSourceCreateWithData(data as CFData, nil) != nil else { return }
+                    representations.append(PasteboardItemRepresentation(uti: identifier, data: data, type: .image, context: context))
                 }
             }
         }
-        
+
         let supportedURLUTIs = [UTType.fileURL, UTType.url]
         if let uti = supportedURLUTIs.first(where: { itemProvider.hasItemConformingToTypeIdentifier($0.identifier) }), itemProvider.canLoadObject(ofClass: NSURL.self)
         {
@@ -161,7 +152,7 @@ public class PasteboardItemRepresentation: NSManagedObject
                     case .failure(let error): print("Failed to load URL.", error)
                         
                     case .success(let url):
-                        let representation = PasteboardItemRepresentation(uti: uti.identifier, url: url as! URL, context: context)
+                        let representation = PasteboardItemRepresentation(uti: uti.identifier, url: (url as? URL) ?? URL(fileURLWithPath: "/"), context: context)
                         representations.append(representation)
                     }
                     
