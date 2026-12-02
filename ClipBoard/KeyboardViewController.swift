@@ -64,7 +64,7 @@ class KeyboardViewController: UIInputViewController
         self.inputView?.addSubview(self.hostingViewController.view, pinningEdgesWith: .zero)
         self.hostingViewController.didMove(toParent: self)
         
-        self.view.setNeedsUpdateConstraints()
+        self.applyKeyboardSettings()
     }
 
     override func viewWillAppear(_ animated: Bool)
@@ -83,6 +83,9 @@ class KeyboardViewController: UIInputViewController
     private func applyKeyboardSettings()
     {
         let appearance = UserDefaults.shared.clipKeyboardAppearance
+        let style: UIUserInterfaceStyle = appearance == .system ? .unspecified : (appearance == .dark ? .dark : .light)
+        self.overrideUserInterfaceStyle = style
+        self.hostingViewController.overrideUserInterfaceStyle = style
         if appliedAppearance != appearance || appliedFullAccess != self.hasFullAccess {
             self.hostingViewController.rootView = self.makeRootView()
             self.appliedAppearance = appearance
