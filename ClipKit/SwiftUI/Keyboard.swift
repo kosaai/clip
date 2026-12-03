@@ -108,11 +108,13 @@ public struct Keyboard: View
                                               alignment: .center, spacing: 8) {
                                         ForEach(filteredItems, id: \.objectID) { item in
                                             gridCard(item)
+                                                .transition(reduceMotion ? .identity : .asymmetric(insertion: .identity, removal: .opacity.combined(with: .scale(scale: 0.96))))
                                         }
                                     }
                                 }
                             }
                             .padding(.top, 2)
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: filteredItems.map(\.objectID))
                         }
                         .scrollIndicators(.hidden)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
