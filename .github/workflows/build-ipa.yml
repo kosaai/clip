@@ -61,7 +61,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
-            MARKETING_VERSION=1.5 CURRENT_PROJECT_VERSION=17 \
+            MARKETING_VERSION=1.6 CURRENT_PROJECT_VERSION=18 \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log
@@ -77,13 +77,13 @@ jobs:
           test -d "$APP/Frameworks/ClipKit.framework"
           mkdir -p Payload
           cp -R "$APP" Payload/
-          /usr/bin/zip -r Clip-1.5-unsigned.ipa Payload
+          /usr/bin/zip -r Clip-1.6-unsigned.ipa Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Clip-1.5-unsigned-IPA
-          path: Clip-1.5-unsigned.ipa
+          name: Clip-1.6-unsigned-IPA
+          path: Clip-1.6-unsigned.ipa
           if-no-files-found: error
 
       - name: Upload build log on failure
