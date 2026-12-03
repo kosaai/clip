@@ -46,8 +46,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         guard DatabaseManager.shared.isStarted else { return }
         
         DatabaseManager.shared.refresh()
-        
-        
+
+        // On iOS 27 the notification-triggered Shortcuts automation owns
+        // automatic capture. Reading the clipboard again on foreground entry
+        // repeats the last item (potentially with different representations).
+        guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 else { return }
+
         let location = ApplicationMonitor.shared.locationManager.location
         DatabaseManager.shared.savePasteboard(location: location) { (result) in
             do
