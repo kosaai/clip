@@ -336,9 +336,31 @@ public extension DatabaseManager
                     
                     if let previousItem = try context.fetch(fetchRequest).first
                     {
-                        let representations = pasteboardItem.representations.reduce(into: [:], { ($0[$1.type] = ($1.type == .image ? $1.dataValue as NSObject? : $1.value as? NSObject)) })
-                        let previousRepresentations = previousItem.representations.reduce(into: [:], { ($0[$1.type] = ($1.type == .image ? $1.dataValue as NSObject? : $1.value as? NSObject)) })
+                        let current = pasteboardItem.representations
+                        let previous = previousItem.representations
+                        let currentImages = current.filter { $0.type == .image }.compactMap { $0.dataValue }
+                        let previousImages = previous.filter { $0.type == .image }.compactMap { $0.dataValue }
+                        if !currentImages.isEmpty, !previousImages.isEmpty {
+                            guard !currentImages.contains(where: { previousImages.contains($0) }) else {
+                                throw PasteboardError.duplicateItem
+                            }
+                        } else if currentImages.isEmpty, previousImages.isEmpty {
+                            // A shortcut supplies plain text while a clipboard provider
+                            // may supply the same text along with rich text or URL metadata.
+                            let currentText = Set(current.filter { $0.type == .text || $0.type == .url }.compactMap { $0.stringValue })
+                            let previousText = Set(previous.filter { $0.type == .text || $0.type == .url }.compactMap { $0.stringValue })
+                            guard currentText.isDisjoint(with: previousText) else {
+                                throw PasteboardError.duplicateItem
+                            }
+                        }
 
+                        // Compare stored values, not decoded UIKit objects or rich-text documents.
+                        let representations = current.reduce(into: [PasteboardItemRepresentation.RepresentationType: NSObject]()) {
+                            $0[$1.type] = $1.pasteboardValue as? NSObject
+                        }
+                        let previousRepresentations = previous.reduce(into: [PasteboardItemRepresentation.RepresentationType: NSObject]()) {
+                            $0[$1.type] = $1.pasteboardValue as? NSObject
+                        }
                         guard representations != previousRepresentations else {
                             throw PasteboardError.duplicateItem
                         }
