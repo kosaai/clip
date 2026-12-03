@@ -7,6 +7,7 @@
 //
 
 import UIKit
+import CoreData
 import Combine
 import CoreLocation
 import Contacts
@@ -66,7 +67,7 @@ class HistoryViewController: UITableViewController
         super.viewDidLoad()
         
         self.subscribe()
-        NotificationCenter.default.addObserver(self, selector: #selector(historyContextChanged), name: .NSManagedObjectContextObjectsDidChange, object: DatabaseManager.shared.persistentContainer.viewContext)
+        NotificationCenter.default.addObserver(self, selector: #selector(historyContextChanged(_:)), name: .NSManagedObjectContextObjectsDidChange, object: DatabaseManager.shared.persistentContainer.viewContext)
         
         self.extendedLayoutIncludesOpaqueBars = true
         
@@ -239,7 +240,9 @@ extension HistoryViewController
     
     @objc func _share(_ sender: Any?)
     {
-        guard let item = self.selectedItem, let indexPath = self.items.firstIndex(where: { $0.objectID == item.objectID }).map { IndexPath(row: $0, section: 0) } else { return }
+        guard let item = self.selectedItem,
+              let row = self.items.firstIndex(where: { $0.objectID == item.objectID }) else { return }
+        let indexPath = IndexPath(row: row, section: 0)
         
         let cell = self.tableView.cellForRow(at: indexPath)
         
@@ -588,7 +591,7 @@ private extension HistoryViewController
     
     @objc func willEnterForeground(_ notification: Notification)
     {
-        if !self.searchQuery.isEmpty { self.updateDataSource() } else { self.startUpdating() }
+        self.scheduleReload()
     }
     
     @objc func settingsDidChange(_ notification: Notification)
@@ -610,7 +613,9 @@ extension HistoryViewController
         if items.indices.contains(indexPath.row), !items[indexPath.row].isDeleted, !items[indexPath.row].isMarkedForDeletion { configureCell(cell, items[indexPath.row], indexPath) }
         return cell
     }
-    @objc private func historyContextChanged() { scheduleReload() }
+    @objc private func historyContextChanged(_ notification: Notification) {
+        scheduleReload()
+    }
     private func scheduleReload() {
         guard !reloadPending else { return }
         reloadPending = true
