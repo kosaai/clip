@@ -9,6 +9,7 @@
 import UIKit
 import AppIntents
 import UniformTypeIdentifiers
+import ImageIO
 import UserNotifications
 import CoreLocation
 
@@ -202,7 +203,7 @@ struct SaveImageClippingIntent: AppIntent {
     static var description = IntentDescription("احفظ الصورة الأصلية من الاختصارات في الحافظة.")
     static var openAppWhenRun: Bool = false
 
-    @Parameter(title: "الصورة", supportedContentTypes: [.image])
+    @Parameter(title: "الصورة")
     var image: IntentFile
 
     static var parameterSummary: some ParameterSummary {
@@ -215,7 +216,11 @@ struct SaveImageClippingIntent: AppIntent {
         UserDefaults.shared.registerAppDefaults()
         guard UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true else { return .result() }
         let data = image.data
-        let identifier = image.type?.identifier ?? UTType.image.identifier
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let identifier = CGImageSourceGetType(source) as String?,
+              UTType(identifier)?.conforms(to: .image) == true else {
+            throw PasteboardError.unsupportedImageFormat
+        }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             DatabaseManager.shared.prepare { preparation in
                 switch preparation {
