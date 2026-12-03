@@ -233,9 +233,26 @@ extension HistoryViewController
         guard let item = self.selectedItem else { return }
         
         self.selectedItem = nil
-        do { try DatabaseManager.shared.updateClipping(item, delete: true) }
-        catch { self.present(error) }
-        self.scheduleReload()
+        do {
+            try DatabaseManager.shared.updateClipping(item, delete: true)
+            // Reload the authoritative snapshot immediately, rather than issuing
+            // animated row updates that can conflict with Core Data notifications.
+            self.reloadPending = false
+            if UIAccessibility.isReduceMotionEnabled || self.tableView.window == nil {
+                self.updateDataSource()
+            } else {
+                UIView.transition(with: self.tableView,
+                                  duration: 0.18,
+                                  options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState],
+                                  animations: {
+                    self.updateDataSource()
+                    self.tableView.layoutIfNeeded()
+                }, completion: nil)
+            }
+        } catch {
+            self.present(error)
+            self.scheduleReload()
+        }
     }
     
     @objc func _share(_ sender: Any?)
@@ -620,7 +637,7 @@ extension HistoryViewController
         guard !reloadPending else { return }
         reloadPending = true
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.reloadPending else { return }
             self.reloadPending = false
             self.updateDataSource()
         }
