@@ -40,7 +40,7 @@ public struct ClippingCell: View
         let dateString = Formatter.clipFormatter.string(from: self.pasteboardItem.date, to: Date())
 
         return Group {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     if pasteboardItem.isPinned {
                         Image(systemName: "pin.fill")
@@ -53,10 +53,10 @@ public struct ClippingCell: View
                     Spacer()
                                             
                     Text(dateString ?? "")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color(uiColor: .clipPrimaryStrong))
                 }
-                .foregroundColor(darkCard ? .white : Color(uiColor: .clipPrimaryStrong))
+                .foregroundColor(Color(uiColor: .clipPrimaryStrong))
                 
                 if representation?.stringValue != nil
                 {
@@ -65,8 +65,8 @@ public struct ClippingCell: View
                         .lineLimit(6)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
         }
         .environment(\.layoutDirection, .rightToLeft)
         .environment(\.locale, Locale(identifier: "ar"))

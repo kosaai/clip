@@ -31,6 +31,7 @@ class HistoryViewController: UITableViewController
     private let itemCountLabel = UILabel()
     private var searchQuery = ""
     private var didWarnAboutSharedStorage = false
+    private var didAnimateEntrance = false
     private var didAddInitialLayoutConstraints = false
     private var cachedHeights = [NSManagedObjectID: CGFloat]()
     
@@ -273,7 +274,7 @@ private extension HistoryViewController
 {
     func configureHistoryHeader()
     {
-        let header = UIView(frame: CGRect(x: 0, y: 0, width: self.tableView.bounds.width, height: 126))
+        let header = UIView(frame: CGRect(x: 0, y: 0, width: self.tableView.bounds.width, height: 138))
         header.autoresizingMask = [.flexibleWidth]
         let subtitle = UILabel()
         subtitle.text = "كل ما تنسخه، في مكان واحد."
@@ -290,21 +291,21 @@ private extension HistoryViewController
         self.searchBar.searchTextField.layer.borderWidth = 1
         self.searchBar.searchTextField.layer.borderColor = UIColor.clipCardBorder.resolvedColor(with: self.traitCollection).cgColor
         self.searchBar.searchTextField.textAlignment = .natural
-        self.searchBar.searchTextField.layer.cornerRadius = 16
+        self.searchBar.searchTextField.layer.cornerRadius = 18
         self.searchBar.searchTextField.clipsToBounds = true
 
         let title = UILabel()
         title.text = "المقاطع الأخيرة"
-        title.font = .preferredFont(forTextStyle: .headline)
+        title.font = .preferredFont(forTextStyle: .title3)
         title.textColor = .clipInk
         self.itemCountLabel.font = .preferredFont(forTextStyle: .caption1)
-        self.itemCountLabel.textColor = .clipAccentStrong
+        self.itemCountLabel.textColor = .clipPrimaryStrong
         let row = UIStackView(arrangedSubviews: [title, UIView(), self.itemCountLabel])
         row.axis = .horizontal
         row.alignment = .center
         let stack = UIStackView(arrangedSubviews: [subtitle, self.searchBar, row])
         stack.axis = .vertical
-        stack.spacing = 8
+        stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -727,6 +728,24 @@ extension HistoryViewController
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath)
     {
         self.showMenu(at: indexPath)
+    }
+
+    override func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath)
+    {
+        guard !self.didAnimateEntrance, !UIAccessibility.isReduceMotionEnabled, indexPath.row < 8 else { return }
+        cell.alpha = 0
+        cell.transform = CGAffineTransform(translationX: 0, y: 18)
+        UIView.animate(withDuration: 0.42, delay: Double(indexPath.row) * 0.05,
+                       usingSpringWithDamping: 0.86, initialSpringVelocity: 0.4,
+                       options: [.allowUserInteraction, .beginFromCurrentState]) {
+            cell.alpha = 1
+            cell.transform = .identity
+        } completion: { [weak self] _ in
+            if indexPath.row >= 7 { self?.didAnimateEntrance = true }
+        }
+        if indexPath.row >= 7 || indexPath.row == self.items.count - 1 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in self?.didAnimateEntrance = true }
+        }
     }
 }
 

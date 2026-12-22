@@ -475,7 +475,7 @@ private final class OnboardingMapView: UIView
         self.addSubview(dot)
 
         let pin = UIImageView(image: UIImage(systemName: "mappin.circle.fill"))
-        pin.tintColor = .systemGreen
+        pin.tintColor = .clipPrimaryStrong
         pin.translatesAutoresizingMaskIntoConstraints = false
         self.addSubview(pin)
 

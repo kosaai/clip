@@ -43,7 +43,7 @@ class ClippingTableViewCell: UITableViewCell
     {
         super.awakeFromNib()
         
-        self.clippingView.layer.cornerRadius = 24
+        self.clippingView.layer.cornerRadius = 22
         self.clippingView.layer.cornerCurve = .continuous
         self.clippingView.layer.masksToBounds = true
         self.clippingView.layer.borderWidth = 1
@@ -54,20 +54,20 @@ class ClippingTableViewCell: UITableViewCell
             for child in view.subviews { clearEffects(child) }
         }
         clearEffects(self.clippingView)
-        self.clippingView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
+        self.clippingView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 18, bottom: 16, trailing: 18)
         self.titleLabel.textColor = .clipPrimaryStrong
-        self.dateLabel.textColor = .clipMutedText
+        self.dateLabel.textColor = .clipPrimaryStrong
         self.contentLabel.textColor = .clipInk
         self.contentLabel.font = .preferredFont(forTextStyle: .body)
         self.contentLabel.numberOfLines = 6
-        self.locationButton.tintColor = .clipAccentStrong
+        self.locationButton.tintColor = .clipPrimaryStrong
         self.locationButton.accessibilityLabel = "الموقع"
         if let headerEffect = self.titleLabel.superview?.superview?.superview?.superview as? UIVisualEffectView {
             headerEffect.effect = nil
         }
         if let stack = self.clippingView.subviews.first(where: { $0 is UIStackView }) as? UIStackView {
-            // Clear action hierarchy: copy is the prominent orange action,
-            // share is a quiet teal secondary, delete is muted destructive.
+            // Clear action hierarchy: copy is the prominent magenta action,
+            // share is a quiet secondary, delete is muted destructive.
             func actionButton(title: String, icon: String, background: UIColor, foreground: UIColor, label: String, handler: @escaping () -> Void) -> UIButton {
                 let button = UIButton(type: .system)
                 var config = UIButton.Configuration.filled()
@@ -92,7 +92,7 @@ class ClippingTableViewCell: UITableViewCell
                 return button
             }
 
-            let copy = actionButton(title: "نسخ", icon: "doc.on.doc", background: .clipAccentStrong, foreground: .white, label: "نسخ المقطع") { [weak self] in self?.onCopy?() }
+            let copy = actionButton(title: "نسخ", icon: "doc.on.doc", background: .clipFilled, foreground: .white, label: "نسخ المقطع") { [weak self] in self?.onCopy?() }
             let share = actionButton(title: "مشاركة", icon: "square.and.arrow.up", background: .clipMutedSurface, foreground: .clipPrimaryStrong, label: "مشاركة المقطع") { [weak self] in self?.onShare?() }
             let delete = actionButton(title: "حذف", icon: "trash", background: .clipMutedSurface, foreground: .clipDestructive, label: "حذف المقطع") { [weak self] in self?.onDelete?() }
 

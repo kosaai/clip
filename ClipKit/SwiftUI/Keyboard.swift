@@ -64,7 +64,6 @@ public struct Keyboard: View
     private var surface: Color { Color(uiColor: .clipCard) }
     private var border: Color { Color(uiColor: .clipCardBorder) }
     private var primary: Color { Color(uiColor: .clipPrimaryStrong) }
-    private var accent: Color { Color(uiColor: .clipAccentStrong) }
 
     public init(inputViewController: UIInputViewController?,
                 needsInputModeSwitchKey: Bool? = nil,
@@ -98,7 +97,7 @@ public struct Keyboard: View
                         toolbar
                         filters
                         ScrollView {
-                            VStack(spacing: 8) {
+                            VStack(spacing: 10) {
                                 if filteredItems.isEmpty {
                                     Text(filter == .all ? "لا توجد مقاطع محفوظة" : "لا توجد مقاطع مطابقة")
                                         .font(.subheadline)
@@ -106,11 +105,14 @@ public struct Keyboard: View
                                         .frame(maxWidth: .infinity, minHeight: 65)
                                         .padding(8)
                                 } else {
-                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: grid ? 2 : 1),
-                                              alignment: .center, spacing: 8) {
-                                        ForEach(filteredItems, id: \.objectID) { item in
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: grid ? 2 : 1),
+                                              alignment: .center, spacing: 10) {
+                                        ForEach(Array(filteredItems.enumerated()), id: \.element.objectID) { index, item in
                                             gridCard(item)
-                                                .transition(reduceMotion ? .identity : .asymmetric(insertion: .identity, removal: .opacity.combined(with: .scale(scale: 0.96))))
+                                                .opacity(appeared || reduceMotion ? 1 : 0)
+                                                .offset(y: appeared || reduceMotion ? 0 : 16)
+                                                .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.85).delay(min(Double(index), 8) * 0.045), value: appeared)
+                                                .transition(reduceMotion ? .identity : .asymmetric(insertion: .opacity, removal: .opacity.combined(with: .scale(scale: 0.96))))
                                         }
                                     }
                                 }
@@ -162,7 +164,7 @@ public struct Keyboard: View
                                 .font(.caption)
                                 .padding(8)
                                 .foregroundStyle(Color.white)
-                                .background(accent, in: RoundedRectangle(cornerRadius: 12))
+                                .background(Color(uiColor: .clipFilled), in: RoundedRectangle(cornerRadius: 12))
                         }
                         Spacer(minLength: 0)
                     }
@@ -190,7 +192,7 @@ public struct Keyboard: View
                 Image(systemName: "square.grid.2x2")
                     .foregroundStyle(grid ? Color.white : primary)
                     .frame(width: 44, height: 44)
-                    .background(grid ? primary : surface, in: RoundedRectangle(cornerRadius: 14))
+                    .background(grid ? Color(uiColor: .clipFilled) : surface, in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(grid ? Color.clear : border))
             }
             .buttonStyle(ClipPressStyle())
@@ -204,7 +206,7 @@ public struct Keyboard: View
                     .foregroundStyle(editing ? Color.white : primary)
                     .padding(.horizontal, 14)
                     .frame(height: 44)
-                    .background(editing ? accent : surface, in: RoundedRectangle(cornerRadius: 14))
+                    .background(editing ? Color(uiColor: .clipFilled) : surface, in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(editing ? Color.clear : border))
             }
             .buttonStyle(ClipPressStyle())
@@ -236,9 +238,9 @@ public struct Keyboard: View
                         Text(value.title).font(.system(size: 12, weight: .semibold))
                     }
                     .padding(.horizontal, 16)
-                    .frame(height: 38)
+                    .frame(height: 42)
                     .foregroundStyle(filter == value ? Color.white : muted)
-                    .background(filter == value ? primary : surface, in: Capsule())
+                    .background(filter == value ? Color(uiColor: .clipFilled) : surface, in: Capsule())
                     .overlay(Capsule().strokeBorder(filter == value ? Color.clear : border))
                 }
                 .buttonStyle(ClipPressStyle())
@@ -247,10 +249,10 @@ public struct Keyboard: View
             Spacer(minLength: 0)
             Text("\(filteredItems.count) نسخة")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(accent)
+                .foregroundStyle(primary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Color(uiColor: .clipAccent).opacity(0.14), in: Capsule())
+                .background(Color(uiColor: .clipPrimary).opacity(0.12), in: Capsule())
         }
         .padding(.bottom, 5)
     }
@@ -282,7 +284,7 @@ public struct Keyboard: View
                         .font(.system(size: 22))
                         .foregroundStyle(editing ? Color(uiColor: .clipDestructive) : muted)
                         .frame(width: grid ? 24 : 31, height: 44)
-                        .frame(maxHeight: .infinity, alignment: grid ? .top : .center)
+                        .frame(maxHeight: .infinity, alignment: .top)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(ClipPressStyle())
@@ -290,13 +292,13 @@ public struct Keyboard: View
                 }
                 .frame(width: grid ? 24 : 31, height: 44)
             }
-            .padding(.horizontal, grid ? 8 : 10)
-            .padding(.vertical, 7)
-            .background(surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(border))
-            .shadow(color: Color.black.opacity(isDark ? 0.25 : 0.05), radius: 8, y: 3)
+            .padding(.horizontal, grid ? 10 : 14)
+            .padding(.vertical, 12)
+            .background(surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(border))
+            .shadow(color: Color.black.opacity(isDark ? 0.30 : 0.06), radius: 10, y: 4)
         }
-        .frame(height: grid ? 99 : 61)
+        .frame(height: grid ? 122 : 104)
     }
 
     private func menuPosition(in size: CGSize) -> CGPoint {
@@ -387,47 +389,60 @@ private struct KeyboardGridCard: View {
             ? .rightToLeft : .leftToRight
     }
 
-    private static let timeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "ar")
-        formatter.unitsStyle = .abbreviated
-        return formatter
-    }()
+    /// Short relative time like the reference cards: 5s, 28s, 1m, 2h, 3d.
+    private var shortTime: String {
+        let seconds = max(0, Int(Date().timeIntervalSince(item.date)))
+        switch seconds {
+        case ..<60: return "\(seconds)s"
+        case ..<3600: return "\(seconds / 60)m"
+        case ..<86400: return "\(seconds / 3600)h"
+        default: return "\(seconds / 86400)d"
+        }
+    }
+
+    private var isNumber: Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.allSatisfy { $0.isNumber || "+-. ".contains($0) }
+    }
 
     var body: some View {
         let link = Keyboard.isLink(item)
         let isImage = item.preferredRepresentation?.type == .image
-        let type = link ? "رابط" : (isImage ? "صورة" : "نص")
-        let icon = item.isPinned ? "pin.fill" : (link ? "link" : (isImage ? "photo" : "doc.on.doc"))
-        HStack(spacing: 10) {
-            if compact {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundStyle(item.isPinned ? Color(uiColor: .clipAccentStrong) : Color(uiColor: .clipPrimaryStrong))
-                    .frame(width: 30)
+        let type = isImage ? "Image" : (link ? "Link" : (isNumber ? "Number" : "Text"))
+        let magenta = Color(uiColor: .clipPrimaryStrong)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(type)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(magenta)
+                if item.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(magenta)
+                        .accessibilityLabel("مثبّت")
+                }
+                Spacer(minLength: 0)
+                Text(shortTime)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(magenta)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                if isImage, let image = item.preferredRepresentation?.thumbnail(maxPixelSize: 240) {
-                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: compact ? 30 : 52)
-                } else {
+            .environment(\.layoutDirection, .leftToRight)
+            if isImage, let image = item.preferredRepresentation?.thumbnail(maxPixelSize: 240) {
+                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: compact ? 44 : 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
                 Text(text)
-                    .font(.system(size: 14, weight: .medium))
-                    .lineSpacing(2)
-                    .lineLimit(compact ? 1 : 3)
+                    .font(.system(size: 15))
+                    .lineSpacing(3)
+                    .lineLimit(compact ? 2 : 3)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, textDirection)
-                }
-                Text((item.isPinned ? "مثبّتة · " : "") + Self.timeFormatter.localizedString(for: item.date, relativeTo: Date()))
-                    .font(.system(size: 10))
-                    .lineLimit(1)
-                    .foregroundStyle(Color(uiColor: .clipMutedText))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if !compact { Spacer(minLength: 0) }
             }
+            Spacer(minLength: 0)
         }
         .foregroundStyle(Color(uiColor: .clipInk))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .leading : .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(Rectangle())
         .clipped()
         .accessibilityLabel((item.isPinned ? "مثبّت، " : "") + type + "، " + text)

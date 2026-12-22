@@ -8,10 +8,16 @@
 
 import UIKit
 
-/// Central semantic palette for Clip (teal + warm orange).
+/// Central semantic palette for Clip (magenta + clean neutrals).
+/// Direction from the installed ui-ux-pro-max skill: flat design,
+/// spacious low-density cards, one strong accent, 44pt touch targets,
+/// 150-200ms transitions and staggered list entrance. The accent is
+/// magenta to match the first-launch onboarding and the reference
+/// cards; no green or orange anywhere in the app or keyboard.
 /// Dynamic colors resolve for light, dark and system appearance.
-/// Text-bearing variants are darkened/lightened so normal text and
-/// white-on-color buttons keep at least 4.5:1 contrast in both modes.
+/// Text-bearing variants keep at least 4.5:1 contrast in both modes:
+/// #C4006B on white is 5.9:1, #FF4DA6 on the dark card is 5.9:1,
+/// and white on #C4006B filled buttons is 5.9:1.
 public extension UIColor
 {
     private static func clipDynamic(light: UIColor, dark: UIColor) -> UIColor
@@ -27,30 +33,32 @@ public extension UIColor
                 alpha: 1)
     }
 
-    /// Brand teal #0D9488 (brighter in dark mode for contrast).
-    static let clipPrimary = clipDynamic(light: clipHex(0x0D9488), dark: clipHex(0x2DD4BF))
-    /// Teal for text, tints and filled buttons (white text ≥ 4.5:1).
-    static let clipPrimaryStrong = clipDynamic(light: clipHex(0x0F766E), dark: clipHex(0x0F766E))
-    /// Warm orange accent #EA580C.
-    static let clipAccent = clipDynamic(light: clipHex(0xEA580C), dark: clipHex(0xFB923C))
-    /// Orange for filled primary actions (white text ≥ 4.5:1).
-    static let clipAccentStrong = clipDynamic(light: clipHex(0xC2410C), dark: clipHex(0xC2410C))
-    /// Comfortable page background.
-    static let clipBackground = clipDynamic(light: clipHex(0xF0FDFA), dark: clipHex(0x0B1514))
-    /// Card surface.
-    static let clipCard = clipDynamic(light: .white, dark: clipHex(0x16211F))
+    /// Brand magenta #E6007E (brighter in dark mode for contrast).
+    static let clipPrimary = clipDynamic(light: clipHex(0xE6007E), dark: clipHex(0xFF4DA6))
+    /// Magenta for text, tints and filled buttons (≥ 4.5:1 both modes).
+    static let clipPrimaryStrong = clipDynamic(light: clipHex(0xC4006B), dark: clipHex(0xFF4DA6))
+    /// Filled primary actions always use the deep magenta so white
+    /// text stays ≥ 4.5:1 in light and dark mode alike.
+    static let clipFilled = clipHex(0xC4006B)
+    /// Accent is the same magenta family: one accent only.
+    static let clipAccent = clipPrimary
+    static let clipAccentStrong = clipFilled
+    /// Calm page background: light gray in light mode, near-black in dark.
+    static let clipBackground = clipDynamic(light: clipHex(0xF4F4F6), dark: clipHex(0x101012))
+    /// Card surface: white in light mode, raised charcoal in dark mode.
+    static let clipCard = clipDynamic(light: .white, dark: clipHex(0x1C1C1F))
     /// Soft tinted surface for secondary buttons and fields.
-    static let clipMutedSurface = clipDynamic(light: clipHex(0xE2F2EE), dark: clipHex(0x1D2B29))
+    static let clipMutedSurface = clipDynamic(light: clipHex(0xFCE7F1), dark: clipHex(0x2A2A2E))
     /// Card/field border, visible in both modes.
-    static let clipCardBorder = clipDynamic(light: clipHex(0xBFE8DD), dark: UIColor(white: 1, alpha: 0.14))
+    static let clipCardBorder = clipDynamic(light: clipHex(0xE7E7EC), dark: UIColor(white: 1, alpha: 0.10))
     /// Primary text.
-    static let clipInk = clipDynamic(light: clipHex(0x134E4A), dark: clipHex(0xECFDF5))
+    static let clipInk = clipDynamic(light: clipHex(0x17171A), dark: clipHex(0xF5F5F7))
     /// Secondary text (≥ 4.5:1 on card and background).
-    static let clipMutedText = clipDynamic(light: clipHex(0x475569), dark: clipHex(0xA7C4BC))
+    static let clipMutedText = clipDynamic(light: clipHex(0x52525B), dark: clipHex(0xA1A1AA))
     /// Destructive text/icon.
     static let clipDestructive = clipDynamic(light: clipHex(0xB91C1C), dark: clipHex(0xFCA5A5))
 
-    /// Legacy name kept for existing call sites; now the accessible teal.
+    /// Legacy names kept for existing call sites; now the magenta.
     static let clipPink = clipPrimaryStrong
     static let clipLightPink = clipMutedSurface
 }
