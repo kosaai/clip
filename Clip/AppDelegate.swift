@@ -82,6 +82,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate
         UNUserNotificationCenter.current().setNotificationCategories([category])
         
         UNUserNotificationCenter.current().delegate = self
+        // On first launch the onboarding screen explains notifications
+        // before the system prompt; it requests authorization itself.
+        guard ClipOnboarding.isCompleted else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { (success, error) in
         }
     }

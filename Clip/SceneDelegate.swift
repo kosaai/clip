@@ -9,13 +9,29 @@
 import UIKit
 import SwiftUI
 import AppIntents
+import CoreLocation
+import UserNotifications
 import ClipKit
 
 import Roxas
 
+enum ClipOnboarding
+{
+    private static let completedKey = "didShowClipOnboardingV1"
+
+    static var isCompleted: Bool {
+        UserDefaults.standard.bool(forKey: completedKey)
+    }
+
+    static func markCompleted() {
+        UserDefaults.standard.set(true, forKey: completedKey)
+    }
+}
+
 class SceneDelegate: UIResponder, UIWindowSceneDelegate
 {
     var window: UIWindow?
+    private var isPresentingOnboarding = false
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions)
     {
@@ -72,18 +88,21 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
     
     func sceneDidBecomeActive(_ scene: UIScene)
     {
-        // This setup is shown only in a visible app scene, never by a background intent.
-        guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 else { return }
-        guard !UserDefaults.standard.bool(forKey: "didShowAutomaticSavingSetupV3"),
+        // First-launch onboarding is shown only in a visible app scene,
+        // never by a background intent, and only until it is completed
+        // or dismissed once.
+        guard !ClipOnboarding.isCompleted, !self.isPresentingOnboarding,
               let root = self.window?.rootViewController,
               root.viewIfLoaded?.window != nil,
               root.presentedViewController == nil else { return }
 
-        let controller = UIHostingController(rootView: AutomaticSavingSetupView().environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "ar")))
-        controller.modalPresentationStyle = .pageSheet
-        root.present(controller, animated: true) {
-            UserDefaults.standard.set(true, forKey: "didShowAutomaticSavingSetupV3")
+        self.isPresentingOnboarding = true
+        let controller = ClipOnboardingViewController()
+        controller.modalPresentationStyle = .fullScreen
+        controller.onFinish = { [weak self] in
+            self?.isPresentingOnboarding = false
         }
+        root.present(controller, animated: true)
     }
 
     func sceneDidEnterBackground(_ scene: UIScene)
@@ -118,6 +137,703 @@ private extension SceneDelegate
     }
 }
 
+
+
+// MARK: - First-launch onboarding (English, shown once)
+
+private extension UIColor
+{
+    static func onboardingHex(_ hex: UInt32, alpha: CGFloat = 1) -> UIColor {
+        UIColor(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: alpha
+        )
+    }
+
+    static let onboardingMagenta = UIColor.onboardingHex(0xD6006D)
+    static let onboardingInk = UIColor.onboardingHex(0x111111)
+    static let onboardingGray = UIColor.onboardingHex(0x5F6672)
+}
+
+private final class OnboardingGradientView: UIView
+{
+    private let gradientLayer = CAGradientLayer()
+
+    init(colors: [UIColor], startPoint: CGPoint = CGPoint(x: 0, y: 0), endPoint: CGPoint = CGPoint(x: 1, y: 1))
+    {
+        super.init(frame: .zero)
+        self.gradientLayer.colors = colors.map(\.cgColor)
+        self.gradientLayer.startPoint = startPoint
+        self.gradientLayer.endPoint = endPoint
+        self.layer.addSublayer(self.gradientLayer)
+        self.isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews()
+    {
+        super.layoutSubviews()
+        self.gradientLayer.frame = self.bounds
+        self.gradientLayer.cornerRadius = self.layer.cornerRadius
+    }
+}
+
+private enum ClipOnboardingStep: Int, CaseIterable
+{
+    case notifications
+    case location
+    case shortcut
+
+    var title: String {
+        switch self {
+        case .notifications: return "Allow Notifications"
+        case .location: return "Allow Location Access"
+        case .shortcut: return "Add Shortcut"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .notifications:
+            return "Clip uses notifications to save what you copy in the background. You can mute these later."
+        case .location:
+            return "Clip needs location access to run in the background. Choose \u{201C}Allow While Using App,\u{201D} then \u{201C}Always Allow\u{201D} when asked."
+        case .shortcut:
+            return "Add the Clip shortcut to save your clipboard automatically, without opening the app."
+        }
+    }
+
+    var primaryButtonTitle: String {
+        switch self {
+        case .notifications: return "Allow Notifications"
+        case .location: return "Allow Location"
+        case .shortcut: return "Add Shortcut"
+        }
+    }
+}
+
+/// Programmatic iPhone illustration matching the reference onboarding art:
+/// orange frame, pink/orange/purple gradient screen, Dynamic Island and a
+/// glass card. No external image assets are used.
+private final class OnboardingPhoneView: UIView
+{
+    private let screenView = OnboardingGradientView(colors: [
+        .onboardingHex(0xFF8A5C), .onboardingHex(0xFF2E88),
+        .onboardingHex(0xC86DD7), .onboardingHex(0xFFD29D)
+    ])
+    private let cardContainer = UIView()
+
+    override init(frame: CGRect)
+    {
+        super.init(frame: frame)
+        self.semanticContentAttribute = .forceLeftToRight
+        self.isAccessibilityElement = false
+        self.accessibilityElementsHidden = true
+
+        self.backgroundColor = .onboardingHex(0xE8762D)
+        self.layer.cornerRadius = 46
+        self.layer.cornerCurve = .continuous
+        self.layer.shadowColor = UIColor.black.cgColor
+        self.layer.shadowOpacity = 0.18
+        self.layer.shadowRadius = 24
+        self.layer.shadowOffset = CGSize(width: 0, height: 12)
+
+        self.screenView.layer.cornerRadius = 40
+        self.screenView.layer.cornerCurve = .continuous
+        self.screenView.clipsToBounds = true
+        self.screenView.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(self.screenView)
+
+        let island = UIView()
+        island.backgroundColor = .black
+        island.layer.cornerRadius = 13
+        island.translatesAutoresizingMaskIntoConstraints = false
+        self.screenView.addSubview(island)
+
+        self.cardContainer.translatesAutoresizingMaskIntoConstraints = false
+        self.screenView.addSubview(self.cardContainer)
+
+        NSLayoutConstraint.activate([
+            self.screenView.topAnchor.constraint(equalTo: self.topAnchor, constant: 7),
+            self.screenView.leadingAnchor.constraint(equalTo: self.leadingAnchor, constant: 7),
+            self.screenView.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -7),
+            self.screenView.bottomAnchor.constraint(equalTo: self.bottomAnchor, constant: -7),
+            island.topAnchor.constraint(equalTo: self.screenView.topAnchor, constant: 14),
+            island.centerXAnchor.constraint(equalTo: self.screenView.centerXAnchor),
+            island.widthAnchor.constraint(equalToConstant: 92),
+            island.heightAnchor.constraint(equalToConstant: 26),
+            self.cardContainer.leadingAnchor.constraint(equalTo: self.screenView.leadingAnchor, constant: 18),
+            self.cardContainer.trailingAnchor.constraint(equalTo: self.screenView.trailingAnchor, constant: -18),
+            self.cardContainer.centerYAnchor.constraint(equalTo: self.screenView.centerYAnchor, constant: 28)
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func configure(step: ClipOnboardingStep)
+    {
+        self.cardContainer.subviews.forEach { $0.removeFromSuperview() }
+        let card: UIView
+        switch step {
+        case .notifications: card = self.makeNotificationsCard()
+        case .location: card = self.makeLocationCard()
+        case .shortcut: card = self.makeShortcutCard()
+        }
+        card.translatesAutoresizingMaskIntoConstraints = false
+        self.cardContainer.addSubview(card)
+        NSLayoutConstraint.activate([
+            card.topAnchor.constraint(equalTo: self.cardContainer.topAnchor),
+            card.leadingAnchor.constraint(equalTo: self.cardContainer.leadingAnchor),
+            card.trailingAnchor.constraint(equalTo: self.cardContainer.trailingAnchor),
+            card.bottomAnchor.constraint(equalTo: self.cardContainer.bottomAnchor)
+        ])
+    }
+
+    private func label(_ text: String, size: CGFloat, weight: UIFont.Weight, color: UIColor = .onboardingInk, alignment: NSTextAlignment = .left) -> UILabel
+    {
+        let label = UILabel()
+        label.text = text
+        label.font = .systemFont(ofSize: size, weight: weight)
+        label.textColor = color
+        label.textAlignment = alignment
+        label.numberOfLines = 0
+        label.semanticContentAttribute = .forceLeftToRight
+        return label
+    }
+
+    private func pill(_ text: String) -> UILabel
+    {
+        let label = self.label(text, size: 14, weight: .semibold, alignment: .center)
+        label.backgroundColor = UIColor.white.withAlphaComponent(0.45)
+        label.layer.cornerRadius = 18
+        label.layer.cornerCurve = .continuous
+        label.clipsToBounds = true
+        label.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        return label
+    }
+
+    private func glassCard(stack: UIStackView) -> UIView
+    {
+        let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialLight))
+        blur.layer.cornerRadius = 28
+        blur.layer.cornerCurve = .continuous
+        blur.clipsToBounds = true
+        blur.layer.borderWidth = 1
+        blur.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+        blur.layer.shadowColor = UIColor.black.cgColor
+        blur.layer.shadowOpacity = 0.16
+        blur.layer.shadowRadius = 18
+        blur.layer.shadowOffset = CGSize(width: 0, height: 8)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        blur.contentView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: blur.contentView.topAnchor, constant: 18),
+            stack.leadingAnchor.constraint(equalTo: blur.contentView.leadingAnchor, constant: 18),
+            stack.trailingAnchor.constraint(equalTo: blur.contentView.trailingAnchor, constant: -18),
+            stack.bottomAnchor.constraint(equalTo: blur.contentView.bottomAnchor, constant: -18)
+        ])
+        return blur
+    }
+
+    private func makeNotificationsCard() -> UIView
+    {
+        let buttons = UIStackView(arrangedSubviews: [self.pill("Don't Allow"), self.pill("Allow")])
+        buttons.axis = .horizontal
+        buttons.spacing = 10
+        buttons.distribution = .fillEqually
+
+        let stack = UIStackView(arrangedSubviews: [
+            self.label("\u{201C}Clip\u{201D} Would Like to Send You Notifications", size: 16, weight: .bold),
+            self.label("Notifications may include alerts, sounds, and icon badges. These can be configured in Settings.", size: 13, weight: .regular, color: .onboardingHex(0x4A4A52)),
+            buttons
+        ])
+        stack.axis = .vertical
+        stack.spacing = 12
+        return self.glassCard(stack: stack)
+    }
+
+    private func makeLocationCard() -> UIView
+    {
+        let icon = UIImageView(image: UIImage(systemName: "location.north.circle.fill"))
+        icon.tintColor = .systemBlue
+        icon.contentMode = .scaleAspectFit
+        icon.widthAnchor.constraint(equalToConstant: 42).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        let iconRow = UIStackView(arrangedSubviews: [icon, UIView()])
+        iconRow.axis = .horizontal
+
+        let map = OnboardingMapView()
+        map.heightAnchor.constraint(equalToConstant: 92).isActive = true
+
+        let stack = UIStackView(arrangedSubviews: [
+            iconRow,
+            self.label("Allow \u{201C}Clip\u{201D} to use your location?", size: 15, weight: .bold),
+            self.label("Clip requires location permissions to tag clippings with your location. Your location data never leaves this device.", size: 12, weight: .regular, color: .onboardingHex(0x4A4A52)),
+            map,
+            self.pill("Allow Once"),
+            self.pill("Allow While Using App"),
+            self.pill("Don't Allow")
+        ])
+        stack.axis = .vertical
+        stack.spacing = 9
+        return self.glassCard(stack: stack)
+    }
+
+    private func makeShortcutCard() -> UIView
+    {
+        let card = UIView()
+        card.layer.cornerRadius = 30
+        card.layer.cornerCurve = .continuous
+        card.clipsToBounds = true
+        card.layer.shadowColor = UIColor.onboardingHex(0xFF2E63).cgColor
+        card.layer.shadowOpacity = 0.35
+        card.layer.shadowRadius = 20
+        card.layer.shadowOffset = CGSize(width: 0, height: 10)
+
+        let gradient = OnboardingGradientView(colors: [.onboardingHex(0xFF7A7A), .onboardingHex(0xFF2E63)])
+        gradient.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(gradient)
+
+        let icon = UIImageView(image: UIImage(named: "OnboardingIcon") ?? UIImage(systemName: "clipboard.fill"))
+        icon.tintColor = .white
+        icon.contentMode = .scaleAspectFit
+        icon.layer.cornerRadius = 12
+        icon.clipsToBounds = true
+        icon.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 46).isActive = true
+
+        let ellipsis = UIImageView(image: UIImage(systemName: "ellipsis"))
+        ellipsis.tintColor = .white
+        ellipsis.contentMode = .center
+        ellipsis.backgroundColor = UIColor.white.withAlphaComponent(0.25)
+        ellipsis.layer.cornerRadius = 21
+        ellipsis.clipsToBounds = true
+        ellipsis.widthAnchor.constraint(equalToConstant: 42).isActive = true
+        ellipsis.heightAnchor.constraint(equalToConstant: 42).isActive = true
+
+        let topRow = UIStackView(arrangedSubviews: [icon, UIView(), ellipsis])
+        topRow.axis = .horizontal
+        topRow.alignment = .center
+
+        let title = self.label("Use Clip", size: 27, weight: .bold, color: .white)
+        let stack = UIStackView(arrangedSubviews: [topRow, title])
+        stack.axis = .vertical
+        stack.spacing = 44
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            gradient.topAnchor.constraint(equalTo: card.topAnchor),
+            gradient.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+            gradient.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+            gradient.bottomAnchor.constraint(equalTo: card.bottomAnchor),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 20),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -22)
+        ])
+        return card
+    }
+}
+
+/// Small programmatic map illustration for the location card.
+private final class OnboardingMapView: UIView
+{
+    private let roadLayer = CAShapeLayer()
+
+    override init(frame: CGRect)
+    {
+        super.init(frame: frame)
+        self.backgroundColor = .onboardingHex(0xE9F2E4)
+        self.layer.cornerRadius = 16
+        self.layer.cornerCurve = .continuous
+        self.clipsToBounds = true
+        self.roadLayer.strokeColor = UIColor.white.cgColor
+        self.roadLayer.lineWidth = 7
+        self.roadLayer.lineCap = .round
+        self.layer.addSublayer(self.roadLayer)
+
+        let precise = UILabel()
+        precise.text = "  Precise: On  "
+        precise.font = .systemFont(ofSize: 11, weight: .semibold)
+        precise.textColor = .systemBlue
+        precise.backgroundColor = UIColor.white.withAlphaComponent(0.9)
+        precise.layer.cornerRadius = 9
+        precise.clipsToBounds = true
+        precise.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(precise)
+
+        let dot = UIView()
+        dot.backgroundColor = .systemBlue
+        dot.layer.cornerRadius = 8
+        dot.layer.borderWidth = 3
+        dot.layer.borderColor = UIColor.white.cgColor
+        dot.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(dot)
+
+        let pin = UIImageView(image: UIImage(systemName: "mappin.circle.fill"))
+        pin.tintColor = .systemGreen
+        pin.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(pin)
+
+        NSLayoutConstraint.activate([
+            precise.topAnchor.constraint(equalTo: self.topAnchor, constant: 8),
+            precise.leadingAnchor.constraint(equalTo: self.leadingAnchor, constant: 8),
+            dot.centerXAnchor.constraint(equalTo: self.centerXAnchor, constant: 18),
+            dot.centerYAnchor.constraint(equalTo: self.centerYAnchor, constant: 8),
+            dot.widthAnchor.constraint(equalToConstant: 16),
+            dot.heightAnchor.constraint(equalToConstant: 16),
+            pin.centerXAnchor.constraint(equalTo: self.centerXAnchor, constant: -34),
+            pin.centerYAnchor.constraint(equalTo: self.centerYAnchor, constant: 18),
+            pin.widthAnchor.constraint(equalToConstant: 22),
+            pin.heightAnchor.constraint(equalToConstant: 22)
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews()
+    {
+        super.layoutSubviews()
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: -10, y: bounds.height * 0.75))
+        path.addLine(to: CGPoint(x: bounds.width + 10, y: bounds.height * 0.25))
+        path.move(to: CGPoint(x: bounds.width * 0.3, y: -10))
+        path.addLine(to: CGPoint(x: bounds.width * 0.55, y: bounds.height + 10))
+        path.move(to: CGPoint(x: -10, y: bounds.height * 0.3))
+        path.addLine(to: CGPoint(x: bounds.width + 10, y: bounds.height * 0.85))
+        self.roadLayer.path = path.cgPath
+        self.roadLayer.frame = self.bounds
+    }
+}
+
+final class ClipOnboardingViewController: UIViewController, CLLocationManagerDelegate
+{
+    var onFinish: (() -> Void)?
+
+    private var step: ClipOnboardingStep = .notifications
+    private var isWorking = false
+    private var awaitingWhenInUse = false
+    private var awaitingAlways = false
+    private let locationManager = CLLocationManager()
+
+    private let phoneView = OnboardingPhoneView()
+    private let badgeLabel = UILabel()
+    private let titleLabel = UILabel()
+    private let subtitleLabel = UILabel()
+    private let primaryButton = UIButton(type: .system)
+    private let secondaryButton = UIButton(type: .system)
+    private let contentStack = UIStackView()
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+
+    override func viewDidLoad()
+    {
+        super.viewDidLoad()
+        self.overrideUserInterfaceStyle = .light
+        self.view.semanticContentAttribute = .forceLeftToRight
+        self.locationManager.delegate = self
+        self.buildLayout()
+        self.render(step: .notifications, animated: false)
+    }
+
+    private func buildLayout()
+    {
+        let backdrop = OnboardingGradientView(
+            colors: [.onboardingHex(0xD93A3A), .onboardingHex(0xE6007E)],
+            startPoint: CGPoint(x: 0.5, y: 0), endPoint: CGPoint(x: 0.5, y: 1)
+        )
+        backdrop.translatesAutoresizingMaskIntoConstraints = false
+        self.view.addSubview(backdrop)
+
+        let sheet = UIView()
+        sheet.backgroundColor = .white
+        sheet.layer.cornerRadius = 36
+        sheet.layer.cornerCurve = .continuous
+        sheet.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        sheet.semanticContentAttribute = .forceLeftToRight
+        sheet.translatesAutoresizingMaskIntoConstraints = false
+        self.view.addSubview(sheet)
+
+        let closeButton = UIButton(type: .system)
+        closeButton.setImage(UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)), for: .normal)
+        closeButton.tintColor = .onboardingInk
+        closeButton.backgroundColor = .white
+        closeButton.layer.cornerRadius = 24
+        closeButton.layer.borderWidth = 1
+        closeButton.layer.borderColor = UIColor.onboardingHex(0xE3E5EA).cgColor
+        closeButton.accessibilityLabel = "Close"
+        closeButton.addTarget(self, action: #selector(self.finish), for: .touchUpInside)
+        closeButton.translatesAutoresizingMaskIntoConstraints = false
+        sheet.addSubview(closeButton)
+
+        self.badgeLabel.text = "New for iOS 27"
+        self.badgeLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        self.badgeLabel.textColor = .onboardingHex(0xE63B3B)
+        self.badgeLabel.textAlignment = .center
+        self.badgeLabel.backgroundColor = UIColor.onboardingHex(0xFF2E63).withAlphaComponent(0.10)
+        self.badgeLabel.layer.cornerRadius = 17
+        self.badgeLabel.layer.borderWidth = 1
+        self.badgeLabel.layer.borderColor = UIColor.onboardingHex(0xFF2E63).withAlphaComponent(0.25).cgColor
+        self.badgeLabel.clipsToBounds = true
+        self.badgeLabel.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        self.badgeLabel.widthAnchor.constraint(equalToConstant: 150).isActive = true
+
+        self.titleLabel.font = .systemFont(ofSize: 30, weight: .bold)
+        self.titleLabel.textColor = .onboardingInk
+        self.titleLabel.textAlignment = .center
+        self.titleLabel.numberOfLines = 0
+        self.titleLabel.adjustsFontForContentSizeCategory = true
+
+        self.subtitleLabel.font = .systemFont(ofSize: 17, weight: .regular)
+        self.subtitleLabel.textColor = .onboardingGray
+        self.subtitleLabel.textAlignment = .center
+        self.subtitleLabel.numberOfLines = 0
+        self.subtitleLabel.adjustsFontForContentSizeCategory = true
+
+        let badgeRow = UIStackView(arrangedSubviews: [UIView(), self.badgeLabel, UIView()])
+        badgeRow.axis = .horizontal
+
+        self.contentStack.axis = .vertical
+        self.contentStack.alignment = .fill
+        self.contentStack.spacing = 16
+        self.contentStack.semanticContentAttribute = .forceLeftToRight
+        let phoneContainer = UIView()
+        self.phoneView.translatesAutoresizingMaskIntoConstraints = false
+        phoneContainer.addSubview(self.phoneView)
+        NSLayoutConstraint.activate([
+            self.phoneView.topAnchor.constraint(equalTo: phoneContainer.topAnchor),
+            self.phoneView.bottomAnchor.constraint(equalTo: phoneContainer.bottomAnchor),
+            self.phoneView.centerXAnchor.constraint(equalTo: phoneContainer.centerXAnchor)
+        ])
+        [phoneContainer, badgeRow, self.titleLabel, self.subtitleLabel].forEach {
+            self.contentStack.addArrangedSubview($0)
+        }
+        self.contentStack.setCustomSpacing(22, after: phoneContainer)
+        self.contentStack.setCustomSpacing(12, after: badgeRow)
+        self.contentStack.translatesAutoresizingMaskIntoConstraints = false
+
+        let scrollView = UIScrollView()
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.semanticContentAttribute = .forceLeftToRight
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        sheet.addSubview(scrollView)
+        scrollView.addSubview(self.contentStack)
+
+        self.configure(button: self.primaryButton, background: .onboardingMagenta, foreground: .white, border: nil)
+        self.primaryButton.addTarget(self, action: #selector(self.primaryTapped), for: .touchUpInside)
+        self.configure(button: self.secondaryButton, background: .white, foreground: .onboardingInk, border: .onboardingHex(0xE3E5EA))
+        self.secondaryButton.setTitle("Not Now", for: .normal)
+        self.secondaryButton.addTarget(self, action: #selector(self.finish), for: .touchUpInside)
+
+        let buttons = UIStackView(arrangedSubviews: [self.primaryButton, self.secondaryButton])
+        buttons.axis = .vertical
+        buttons.spacing = 12
+        buttons.semanticContentAttribute = .forceLeftToRight
+        buttons.translatesAutoresizingMaskIntoConstraints = false
+        sheet.addSubview(buttons)
+
+        NSLayoutConstraint.activate([
+            backdrop.topAnchor.constraint(equalTo: self.view.topAnchor),
+            backdrop.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
+
+            sheet.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 34),
+            sheet.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+            sheet.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+            sheet.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
+
+            closeButton.topAnchor.constraint(equalTo: sheet.topAnchor, constant: 18),
+            closeButton.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -22),
+            closeButton.widthAnchor.constraint(equalToConstant: 48),
+            closeButton.heightAnchor.constraint(equalToConstant: 48),
+
+            scrollView.topAnchor.constraint(equalTo: closeButton.bottomAnchor, constant: 8),
+            scrollView.leadingAnchor.constraint(equalTo: sheet.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: sheet.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: buttons.topAnchor, constant: -16),
+
+            self.contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 6),
+            self.contentStack.leadingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.leadingAnchor, constant: 26),
+            self.contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -26),
+            self.contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -8),
+
+            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 300),
+            self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.82),
+            self.phoneView.heightAnchor.constraint(equalTo: self.phoneView.widthAnchor, multiplier: 1.72),
+
+            buttons.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 24),
+            buttons.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -24),
+            buttons.bottomAnchor.constraint(equalTo: sheet.safeAreaLayoutGuide.bottomAnchor, constant: -18),
+            self.primaryButton.heightAnchor.constraint(equalToConstant: 58),
+            self.secondaryButton.heightAnchor.constraint(equalToConstant: 54)
+        ])
+    }
+
+    private func configure(button: UIButton, background: UIColor, foreground: UIColor, border: UIColor?)
+    {
+        var configuration = UIButton.Configuration.filled()
+        configuration.baseBackgroundColor = background
+        configuration.baseForegroundColor = foreground
+        configuration.cornerStyle = .capsule
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = .systemFont(ofSize: 18, weight: .semibold)
+            return attributes
+        }
+        if let border {
+            configuration.background.strokeColor = border
+            configuration.background.strokeWidth = 1
+        }
+        button.configuration = configuration
+        button.semanticContentAttribute = .forceLeftToRight
+    }
+
+    private func render(step: ClipOnboardingStep, animated: Bool)
+    {
+        self.step = step
+        let apply = {
+            self.phoneView.configure(step: step)
+            self.badgeLabel.isHidden = step != .shortcut
+            self.titleLabel.text = step.title
+            self.subtitleLabel.text = step.subtitle
+            self.primaryButton.setTitle(step.primaryButtonTitle, for: .normal)
+            self.primaryButton.accessibilityLabel = step.primaryButtonTitle
+            self.secondaryButton.isHidden = step != .shortcut
+            self.primaryButton.isEnabled = true
+            self.isWorking = false
+        }
+        if animated && !UIAccessibility.isReduceMotionEnabled {
+            UIView.transition(with: self.contentStack, duration: 0.28, options: [.transitionCrossDissolve, .allowAnimatedContent], animations: apply)
+        } else {
+            apply()
+        }
+    }
+
+    private func advance()
+    {
+        guard let next = ClipOnboardingStep(rawValue: self.step.rawValue + 1) else {
+            self.finish()
+            return
+        }
+        self.render(step: next, animated: true)
+    }
+
+    @objc private func primaryTapped()
+    {
+        guard !self.isWorking else { return }
+        self.isWorking = true
+        self.primaryButton.isEnabled = false
+
+        switch self.step {
+        case .notifications:
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.advance() }
+            }
+        case .location:
+            self.requestLocation()
+        case .shortcut:
+            self.openShortcut()
+        }
+    }
+
+    private func requestLocation()
+    {
+        switch self.locationManager.authorizationStatus {
+        case .authorizedAlways:
+            ApplicationMonitor.shared.locationManager.start()
+            self.advance()
+        case .authorizedWhenInUse:
+            self.awaitingAlways = true
+            self.locationManager.requestAlwaysAuthorization()
+            self.scheduleLocationFallback()
+        case .notDetermined:
+            self.awaitingWhenInUse = true
+            self.locationManager.requestWhenInUseAuthorization()
+        case .denied, .restricted:
+            self.advance()
+        @unknown default:
+            self.advance()
+        }
+    }
+
+    private func scheduleLocationFallback()
+    {
+        // Keeping "While Using" may not change the status, so do not leave
+        // the user stuck on this step if no delegate callback arrives.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            guard let self, self.awaitingAlways, self.step == .location else { return }
+            self.awaitingAlways = false
+            self.advance()
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager)
+    {
+        let status = manager.authorizationStatus
+        if self.awaitingWhenInUse {
+            guard status != .notDetermined else { return }
+            self.awaitingWhenInUse = false
+            if status == .authorizedWhenInUse {
+                self.awaitingAlways = true
+                manager.requestAlwaysAuthorization()
+                self.scheduleLocationFallback()
+            } else {
+                if status == .authorizedAlways {
+                    ApplicationMonitor.shared.locationManager.start()
+                }
+                self.advance()
+            }
+        } else if self.awaitingAlways, status != .notDetermined {
+            self.awaitingAlways = false
+            if status == .authorizedAlways {
+                ApplicationMonitor.shared.locationManager.start()
+            }
+            self.advance()
+        }
+    }
+
+    private var shortcutImportURL: URL? {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "ClipAutomationShortcutURL") as? String,
+              let url = URL(string: value),
+              url.scheme == "https",
+              url.host?.lowercased() == "www.icloud.com",
+              url.path.hasPrefix("/shortcuts/"),
+              url.pathComponents.count == 3 else { return nil }
+        return url
+    }
+
+    private func openShortcut()
+    {
+        guard let url = self.shortcutImportURL else {
+            let alert = UIAlertController(
+                title: "Add Shortcut",
+                message: "Create a personal automation in Shortcuts that runs Save Clipping when a Clip notification arrives, then allow it to run immediately.",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "Done", style: .default) { [weak self] _ in self?.finish() })
+            self.present(alert, animated: true)
+            return
+        }
+        ClipOnboarding.markCompleted()
+        self.dismiss(animated: true) { [weak self] in
+            self?.onFinish?()
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+    }
+
+    @objc private func finish()
+    {
+        ClipOnboarding.markCompleted()
+        self.dismiss(animated: true) { [weak self] in
+            self?.onFinish?()
+        }
+    }
+}
 
 
 // A separately presented onboarding screen, not a row or footer in Settings.

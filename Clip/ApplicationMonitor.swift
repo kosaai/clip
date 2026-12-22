@@ -53,7 +53,11 @@ extension ApplicationMonitor
             {
             case .success:
                 self.scheduleApplicationQuitNotification()
-                self.locationManager.start()
+                // On first launch the onboarding screen explains location
+                // access before the system prompt and starts this itself.
+                if ClipOnboarding.isCompleted {
+                    self.locationManager.start()
+                }
                 self.registerForNotifications()
                 
             case .failure(let error):
