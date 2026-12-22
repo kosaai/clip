@@ -189,28 +189,28 @@ private enum ClipOnboardingStep: Int, CaseIterable
 
     var title: String {
         switch self {
-        case .notifications: return "Allow Notifications"
-        case .location: return "Allow Location Access"
-        case .shortcut: return "Add Shortcut"
+        case .notifications: return "السماح بالإشعارات"
+        case .location: return "السماح بالوصول إلى الموقع"
+        case .shortcut: return "إضافة Shortcut"
         }
     }
 
     var subtitle: String {
         switch self {
         case .notifications:
-            return "Clip uses notifications to save what you copy in the background. You can mute these later."
+            return "يستخدم Clip الإشعارات لحفظ ما تنسخه في الخلفية. يمكنك كتمها لاحقًا من الإعدادات."
         case .location:
-            return "Clip needs location access to run in the background. Choose \u{201C}Allow While Using App,\u{201D} then \u{201C}Always Allow\u{201D} when asked."
+            return "يحتاج Clip إلى الموقع ليعمل في الخلفية. اختر \u{201C}Allow While Using App\u{201D} ثم \u{201C}Always Allow\u{201D} عند الطلب."
         case .shortcut:
-            return "Add the Clip shortcut to save your clipboard automatically, without opening the app."
+            return "أضف Shortcut الخاص بـ Clip لحفظ الحافظة تلقائيًا دون فتح التطبيق."
         }
     }
 
     var primaryButtonTitle: String {
         switch self {
-        case .notifications: return "Allow Notifications"
-        case .location: return "Allow Location"
-        case .shortcut: return "Add Shortcut"
+        case .notifications: return "السماح بالإشعارات"
+        case .location: return "السماح بالموقع"
+        case .shortcut: return "إضافة Shortcut"
         }
     }
 }
@@ -565,15 +565,16 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         closeButton.layer.cornerRadius = 24
         closeButton.layer.borderWidth = 1
         closeButton.layer.borderColor = UIColor.onboardingHex(0xE3E5EA).cgColor
-        closeButton.accessibilityLabel = "Close"
+        closeButton.accessibilityLabel = "إغلاق"
         closeButton.addTarget(self, action: #selector(self.finish), for: .touchUpInside)
         closeButton.translatesAutoresizingMaskIntoConstraints = false
         sheet.addSubview(closeButton)
 
-        self.badgeLabel.text = "New for iOS 27"
+        self.badgeLabel.text = "جديد في iOS 27"
         self.badgeLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         self.badgeLabel.textColor = .onboardingHex(0xE63B3B)
         self.badgeLabel.textAlignment = .center
+        self.badgeLabel.semanticContentAttribute = .forceRightToLeft
         self.badgeLabel.backgroundColor = UIColor.onboardingHex(0xFF2E63).withAlphaComponent(0.10)
         self.badgeLabel.layer.cornerRadius = 17
         self.badgeLabel.layer.borderWidth = 1
@@ -585,12 +586,14 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         self.titleLabel.font = .systemFont(ofSize: 30, weight: .bold)
         self.titleLabel.textColor = .onboardingInk
         self.titleLabel.textAlignment = .center
+        self.titleLabel.semanticContentAttribute = .forceRightToLeft
         self.titleLabel.numberOfLines = 0
         self.titleLabel.adjustsFontForContentSizeCategory = true
 
         self.subtitleLabel.font = .systemFont(ofSize: 17, weight: .regular)
         self.subtitleLabel.textColor = .onboardingGray
         self.subtitleLabel.textAlignment = .center
+        self.subtitleLabel.semanticContentAttribute = .forceRightToLeft
         self.subtitleLabel.numberOfLines = 0
         self.subtitleLabel.adjustsFontForContentSizeCategory = true
 
@@ -626,7 +629,7 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         self.configure(button: self.primaryButton, background: .onboardingMagenta, foreground: .white, border: nil)
         self.primaryButton.addTarget(self, action: #selector(self.primaryTapped), for: .touchUpInside)
         self.configure(button: self.secondaryButton, background: .white, foreground: .onboardingInk, border: .onboardingHex(0xE3E5EA))
-        self.secondaryButton.setTitle("Not Now", for: .normal)
+        self.secondaryButton.setTitle("ليس الآن", for: .normal)
         self.secondaryButton.addTarget(self, action: #selector(self.finish), for: .touchUpInside)
 
         let buttons = UIStackView(arrangedSubviews: [self.primaryButton, self.secondaryButton])
@@ -811,11 +814,11 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
     {
         guard let url = self.shortcutImportURL else {
             let alert = UIAlertController(
-                title: "Add Shortcut",
-                message: "Create a personal automation in Shortcuts that runs Save Clipping when a Clip notification arrives, then allow it to run immediately.",
+                title: "إضافة Shortcut",
+                message: "أنشئ أتمتة شخصية في Shortcuts تشغّل Save Clipping عند وصول إشعار Clip، ثم اسمح لها بالتشغيل فورًا.",
                 preferredStyle: .alert
             )
-            alert.addAction(UIAlertAction(title: "Done", style: .default) { [weak self] _ in self?.finish() })
+            alert.addAction(UIAlertAction(title: "تم", style: .default) { [weak self] _ in self?.finish() })
             self.present(alert, animated: true)
             return
         }
