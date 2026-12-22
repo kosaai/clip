@@ -32,9 +32,9 @@ class SettingsViewController: UITableViewController
         super.viewDidLoad()
         
         self.showLocationIconSwitch.isOn = UserDefaults.shared.showLocationIcon
-        self.showLocationIconSwitch.onTintColor = .clipPink
-        self.tableView.tintColor = .clipPink
-        self.tableView.backgroundColor = .systemGroupedBackground
+        self.showLocationIconSwitch.onTintColor = .clipPrimaryStrong
+        self.tableView.tintColor = .clipPrimaryStrong
+        self.tableView.backgroundColor = .clipBackground
     }
 
 }
@@ -180,7 +180,9 @@ private struct SettingsPage: View
                     Button("تم") { dismiss() }
                 }
             }
-            .tint(Color(uiColor: .clipPink))
+            .tint(Color(uiColor: .clipPrimaryStrong))
+            .scrollContentBackground(.hidden)
+            .background(Color(uiColor: .clipBackground))
             .onChange(of: keyboardAppearance) { _, appearance in
                 let style: UIUserInterfaceStyle = appearance == .system ? .unspecified : (appearance == .dark ? .dark : .light)
                 for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
@@ -228,6 +230,8 @@ private struct PinnedClippingsPage: View
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Color(uiColor: .clipBackground))
             }
         }
         .navigationTitle("العناصر المثبّتة")

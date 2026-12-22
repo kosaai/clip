@@ -23,17 +23,19 @@ class ClippingTableViewCell: UITableViewCell
     @IBOutlet var bottomConstraint: NSLayoutConstraint!
     
     var onCopy: (() -> Void)?
+    var onShare: (() -> Void)?
     var onDelete: (() -> Void)?
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        clippingView?.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+        clippingView?.layer.borderColor = UIColor.clipCardBorder.resolvedColor(with: traitCollection).cgColor
     }
 
     override func prepareForReuse()
     {
         super.prepareForReuse()
         self.onCopy = nil
+        self.onShare = nil
         self.onDelete = nil
     }
 
@@ -45,59 +47,62 @@ class ClippingTableViewCell: UITableViewCell
         self.clippingView.layer.cornerCurve = .continuous
         self.clippingView.layer.masksToBounds = true
         self.clippingView.layer.borderWidth = 1
-        self.clippingView.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
-        self.clippingView.backgroundColor = UIColor { traits in
-            traits.userInterfaceStyle == .dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.97, alpha: 1)
-        }
+        self.clippingView.layer.borderColor = UIColor.clipCardBorder.resolvedColor(with: traitCollection).cgColor
+        self.clippingView.backgroundColor = .clipCard
         func clearEffects(_ view: UIView) {
             if let effect = view as? UIVisualEffectView { effect.effect = nil; effect.backgroundColor = .clear }
             for child in view.subviews { clearEffects(child) }
         }
         clearEffects(self.clippingView)
         self.clippingView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 15, leading: 16, bottom: 15, trailing: 16)
-        self.titleLabel.textColor = .clipPink
-        self.dateLabel.textColor = .secondaryLabel
-        self.contentLabel.textColor = .label
+        self.titleLabel.textColor = .clipPrimaryStrong
+        self.dateLabel.textColor = .clipMutedText
+        self.contentLabel.textColor = .clipInk
         self.contentLabel.font = .preferredFont(forTextStyle: .body)
         self.contentLabel.numberOfLines = 6
-        self.locationButton.tintColor = .clipPink
+        self.locationButton.tintColor = .clipAccentStrong
         self.locationButton.accessibilityLabel = "الموقع"
         if let headerEffect = self.titleLabel.superview?.superview?.superview?.superview as? UIVisualEffectView {
             headerEffect.effect = nil
         }
         if let stack = self.clippingView.subviews.first(where: { $0 is UIStackView }) as? UIStackView {
-            let copy = UIButton(type: .system)
-            var copyConfig = UIButton.Configuration.filled()
-            copyConfig.title = "نسخ"
-            copyConfig.baseBackgroundColor = .clipPink
-            copyConfig.baseForegroundColor = .systemBackground
-            copyConfig.cornerStyle = .large
-            copy.configuration = copyConfig
-            copy.addAction(UIAction { [weak self] _ in self?.onCopy?() }, for: .touchUpInside)
+            // Clear action hierarchy: copy is the prominent orange action,
+            // share is a quiet teal secondary, delete is muted destructive.
+            func actionButton(title: String, icon: String, background: UIColor, foreground: UIColor, label: String, handler: @escaping () -> Void) -> UIButton {
+                let button = UIButton(type: .system)
+                var config = UIButton.Configuration.filled()
+                config.title = title
+                config.image = UIImage(systemName: icon)
+                config.imagePadding = 6
+                config.baseBackgroundColor = background
+                config.baseForegroundColor = foreground
+                config.cornerStyle = .capsule
+                config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
+                config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                    var attributes = attributes
+                    let base = UIFont.preferredFont(forTextStyle: .subheadline)
+                    attributes.font = UIFont(descriptor: base.fontDescriptor.withSymbolicTraits(.traitBold) ?? base.fontDescriptor, size: 0)
+                    return attributes
+                }
+                button.configuration = config
+                button.accessibilityLabel = label
+                button.addAction(UIAction { _ in handler() }, for: .touchUpInside)
+                button.setContentCompressionResistancePriority(.required, for: .vertical)
+                button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+                return button
+            }
 
-            let delete = UIButton(type: .system)
-            var deleteConfig = UIButton.Configuration.filled()
-            deleteConfig.title = "حذف"
-            deleteConfig.baseBackgroundColor = .tertiarySystemFill
-            deleteConfig.baseForegroundColor = .clipPink
-            deleteConfig.cornerStyle = .large
-            delete.configuration = deleteConfig
-            delete.addAction(UIAction { [weak self] _ in self?.onDelete?() }, for: .touchUpInside)
+            let copy = actionButton(title: "نسخ", icon: "doc.on.doc", background: .clipAccentStrong, foreground: .white, label: "نسخ المقطع") { [weak self] in self?.onCopy?() }
+            let share = actionButton(title: "مشاركة", icon: "square.and.arrow.up", background: .clipMutedSurface, foreground: .clipPrimaryStrong, label: "مشاركة المقطع") { [weak self] in self?.onShare?() }
+            let delete = actionButton(title: "حذف", icon: "trash", background: .clipMutedSurface, foreground: .clipDestructive, label: "حذف المقطع") { [weak self] in self?.onDelete?() }
 
-            let actions = UIStackView(arrangedSubviews: [UIView(), delete, copy])
+            let actions = UIStackView(arrangedSubviews: [UIView(), delete, share, copy])
             actions.axis = .horizontal
             actions.alignment = .center
             actions.spacing = 8
-            // Preserve the action buttons' minimum height during compressed cell sizing.
-            copy.setContentCompressionResistancePriority(.required, for: .vertical)
-            delete.setContentCompressionResistancePriority(.required, for: .vertical)
             actions.setContentCompressionResistancePriority(.required, for: .vertical)
             stack.addArrangedSubview(actions)
-            NSLayoutConstraint.activate([
-                copy.heightAnchor.constraint(greaterThanOrEqualToConstant: 34),
-                delete.heightAnchor.constraint(greaterThanOrEqualToConstant: 34),
-                actions.heightAnchor.constraint(greaterThanOrEqualToConstant: 34)
-            ])
+            actions.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         }
         
         self.contentImageView.layer.cornerRadius = 10

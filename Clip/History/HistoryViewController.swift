@@ -73,7 +73,7 @@ class HistoryViewController: UITableViewController
         
         self.tableView.backgroundView = self.makeGradientView()
         self.tableView.indicatorStyle = .default
-        self.tableView.backgroundColor = .systemGroupedBackground
+        self.tableView.backgroundColor = .clipBackground
         self.configureHistoryHeader()
         
         self.tableView.contentInset.top = 8
@@ -105,7 +105,7 @@ class HistoryViewController: UITableViewController
         {
             if #available(iOS 13.0, *)
             {
-                let attributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.clipPink]
+                let attributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.clipInk]
                 
                 let standardAppearance = navigationBar.standardAppearance
                 standardAppearance.configureWithDefaultBackground()
@@ -128,16 +128,16 @@ class HistoryViewController: UITableViewController
         
         if let tabBar = self.navigationController?.tabBarController?.tabBar
         {
-            tabBar.tintColor = .clipPink
-            tabBar.unselectedItemTintColor = .secondaryLabel
+            tabBar.tintColor = .clipPrimaryStrong
+            tabBar.unselectedItemTintColor = .clipMutedText
             let appearance = tabBar.standardAppearance
             tabBar.scrollEdgeAppearance = appearance
         }
         
         self.navigationController?.tabBarItem.image = UIImage(systemName: "list.bullet")
-        self.navigationController?.navigationBar.tintColor = .clipPink
+        self.navigationController?.navigationBar.tintColor = .clipPrimaryStrong
         let settingsButton = UIBarButtonItem(image: UIImage(systemName: "gearshape"), style: .plain, target: self, action: #selector(showSettingsPage))
-        settingsButton.tintColor = .clipPink
+        settingsButton.tintColor = .clipPrimaryStrong
         settingsButton.accessibilityLabel = "الإعدادات"
         self.navigationItem.rightBarButtonItem = settingsButton
         
@@ -278,14 +278,17 @@ private extension HistoryViewController
         let subtitle = UILabel()
         subtitle.text = "كل ما تنسخه، في مكان واحد."
         subtitle.font = .preferredFont(forTextStyle: .subheadline)
-        subtitle.textColor = .secondaryLabel
+        subtitle.textColor = .clipMutedText
         subtitle.adjustsFontForContentSizeCategory = true
 
         self.searchBar.placeholder = "البحث في الحافظة"
         self.searchBar.searchBarStyle = .minimal
-        self.searchBar.tintColor = .clipPink
+        self.searchBar.tintColor = .clipPrimaryStrong
         self.searchBar.delegate = self
-        self.searchBar.searchTextField.backgroundColor = .secondarySystemGroupedBackground
+        self.searchBar.searchTextField.backgroundColor = .clipCard
+        self.searchBar.searchTextField.textColor = .clipInk
+        self.searchBar.searchTextField.layer.borderWidth = 1
+        self.searchBar.searchTextField.layer.borderColor = UIColor.clipCardBorder.resolvedColor(with: self.traitCollection).cgColor
         self.searchBar.searchTextField.textAlignment = .natural
         self.searchBar.searchTextField.layer.cornerRadius = 16
         self.searchBar.searchTextField.clipsToBounds = true
@@ -293,8 +296,9 @@ private extension HistoryViewController
         let title = UILabel()
         title.text = "المقاطع الأخيرة"
         title.font = .preferredFont(forTextStyle: .headline)
+        title.textColor = .clipInk
         self.itemCountLabel.font = .preferredFont(forTextStyle: .caption1)
-        self.itemCountLabel.textColor = .secondaryLabel
+        self.itemCountLabel.textColor = .clipAccentStrong
         let row = UIStackView(arrangedSubviews: [title, UIView(), self.itemCountLabel])
         row.axis = .horizontal
         row.alignment = .center
@@ -369,6 +373,11 @@ private extension HistoryViewController
                 self.copy(nil)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
+            cell.onShare = { [weak self, weak item] in
+                guard let self, let item else { return }
+                self.selectedItem = item
+                self._share(nil)
+            }
             cell.onDelete = { [weak self, weak item] in
                 guard let self, let item else { return }
                 self.selectedItem = item
@@ -426,7 +435,7 @@ private extension HistoryViewController
     func makeGradientView() -> GradientView
     {
         let gradientView = GradientView()
-        gradientView.colors = [.systemBackground, .systemGroupedBackground]
+        gradientView.colors = [.clipBackground, .clipMutedSurface]
         return gradientView
     }
     

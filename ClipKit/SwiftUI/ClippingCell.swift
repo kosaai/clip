@@ -56,7 +56,7 @@ public struct ClippingCell: View
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                .foregroundColor(darkCard ? .white : Color(.clipPink))
+                .foregroundColor(darkCard ? .white : Color(uiColor: .clipPrimaryStrong))
                 
                 if representation?.stringValue != nil
                 {
@@ -70,12 +70,13 @@ public struct ClippingCell: View
         }
         .environment(\.layoutDirection, .rightToLeft)
         .environment(\.locale, Locale(identifier: "ar"))
-        .background(darkCard ? Color(white: 0.20) : .white)
-        .foregroundStyle(darkCard ? Color.white : Color.black)
+        .background(darkCard ? Color(uiColor: .clipCard) : Color(uiColor: .clipCard))
+        .foregroundStyle(darkCard ? Color.white : Color(uiColor: .clipInk))
         .environment(\.colorScheme, darkCard ? .dark : .light)
         .frame(minWidth: 0, maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(darkCard ? Color.white.opacity(0.12) : Color.black.opacity(0.05)))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color(uiColor: .clipCardBorder)))
+        .shadow(color: Color.black.opacity(0.06), radius: 10, y: 4)
     }
 }
 
@@ -91,7 +92,7 @@ struct ClippingCell_Previews: PreviewProvider
         let item = PasteboardItem.make(item: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum." as NSString, date: date, context: context)
         
         return ClippingCell(pasteboardItem: item)
-            .background(Color(.clipPink))
+            .background(Color(uiColor: .clipBackground))
             .environment(\.managedObjectContext, context)
             .previewLayout(.sizeThatFits)
     }

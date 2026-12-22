@@ -58,11 +58,13 @@ public struct Keyboard: View
         }
     }
 
-    private var keyboardForeground: Color { isDark ? .white : Color(white: 0.09) }
-    private var keyboardBackground: Color { isDark ? Color(white: 0.10) : .white }
-    private var muted: Color { isDark ? Color(white: 0.67) : Color(white: 0.43) }
-    private var surface: Color { isDark ? Color(white: 0.19) : Color(white: 0.965) }
-    private var border: Color { isDark ? Color.white.opacity(0.13) : Color.black.opacity(0.08) }
+    private var keyboardForeground: Color { Color(uiColor: .clipInk) }
+    private var keyboardBackground: Color { Color(uiColor: .clipBackground) }
+    private var muted: Color { Color(uiColor: .clipMutedText) }
+    private var surface: Color { Color(uiColor: .clipCard) }
+    private var border: Color { Color(uiColor: .clipCardBorder) }
+    private var primary: Color { Color(uiColor: .clipPrimaryStrong) }
+    private var accent: Color { Color(uiColor: .clipAccentStrong) }
 
     public init(inputViewController: UIInputViewController?,
                 needsInputModeSwitchKey: Bool? = nil,
@@ -160,7 +162,7 @@ public struct Keyboard: View
                                 .font(.caption)
                                 .padding(8)
                                 .foregroundStyle(Color.white)
-                                .background(Color.black, in: RoundedRectangle(cornerRadius: 12))
+                                .background(accent, in: RoundedRectangle(cornerRadius: 12))
                         }
                         Spacer(minLength: 0)
                     }
@@ -172,43 +174,47 @@ public struct Keyboard: View
         }
         .background(keyboardBackground)
         .foregroundStyle(keyboardForeground)
-        .tint(keyboardForeground)
+        .tint(primary)
         .environment(\.layoutDirection, .rightToLeft)
         .environment(\.locale, Locale(identifier: "ar"))
         .ignoresSafeArea(.container, edges: [.top, .bottom])
     }
 
     private var toolbar: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 8) {
             Spacer(minLength: 0)
             Button {
                 closeMenu()
                 withAnimation(motion) { grid.toggle() }
             } label: {
                 Image(systemName: "square.grid.2x2")
-                    .foregroundStyle(grid ? keyboardBackground : keyboardForeground)
-                    .frame(width: 40, height: 34)
-                    .background(grid ? keyboardForeground : surface, in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(grid ? Color.white : primary)
+                    .frame(width: 44, height: 44)
+                    .background(grid ? primary : surface, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(grid ? Color.clear : border))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ClipPressStyle())
             .accessibilityLabel("تغيير العرض")
             Button {
                 closeMenu()
                 withAnimation(motion) { editing.toggle() }
             } label: {
                 Label(editing ? "تم" : "تحرير", systemImage: editing ? "checkmark" : "pencil")
-                    .font(.system(size: 12, weight: .semibold))
-                    .padding(.horizontal, 9)
-                    .frame(height: 34)
-                    .background(surface, in: RoundedRectangle(cornerRadius: 10))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(editing ? Color.white : primary)
+                    .padding(.horizontal, 14)
+                    .frame(height: 44)
+                    .background(editing ? accent : surface, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(editing ? Color.clear : border))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ClipPressStyle())
             if needsInputModeSwitchKey {
                 SwitchKeyboardButton(inputViewController: inputViewController,
-                                     tintColor: isDark ? .white : .black,
+                                     tintColor: .clipPrimaryStrong,
                                      configuration: .init(pointSize: 20))
-                    .frame(width: 34, height: 34)
-                    .background(surface, in: RoundedRectangle(cornerRadius: 10))
+                    .frame(width: 44, height: 44)
+                    .background(surface, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(border))
                     .accessibilityLabel("تبديل لوحة المفاتيح")
             }
         }
@@ -229,18 +235,22 @@ public struct Keyboard: View
                         }
                         Text(value.title).font(.system(size: 12, weight: .semibold))
                     }
-                    .padding(.horizontal, 15)
-                    .frame(height: 29)
-                    .foregroundStyle(filter == value ? keyboardForeground : muted)
-                    .background(filter == value ? surface : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+                    .padding(.horizontal, 16)
+                    .frame(height: 38)
+                    .foregroundStyle(filter == value ? Color.white : muted)
+                    .background(filter == value ? primary : surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(filter == value ? Color.clear : border))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClipPressStyle())
                 .accessibilityAddTraits(filter == value ? .isSelected : [])
             }
             Spacer(minLength: 0)
             Text("\(filteredItems.count) نسخة")
-                .font(.system(size: 10))
-                .foregroundStyle(muted)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color(uiColor: .clipAccent).opacity(0.14), in: Capsule())
         }
         .padding(.bottom, 5)
     }
@@ -256,7 +266,7 @@ public struct Keyboard: View
                 } label: {
                     KeyboardGridCard(item: item, dark: isDark, compact: !grid)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClipPressStyle())
                 .accessibilityAction(named: Text(item.isPinned ? "إلغاء التثبيت" : "تثبيت")) {
                     edit(item, pinned: !item.isPinned)
                 }
@@ -270,19 +280,21 @@ public struct Keyboard: View
                 } label: {
                     Image(systemName: editing ? "minus.circle.fill" : "ellipsis.circle")
                         .font(.system(size: 22))
-                        .foregroundStyle(editing ? Color.red : keyboardForeground)
+                        .foregroundStyle(editing ? Color(uiColor: .clipDestructive) : muted)
                         .frame(width: grid ? 24 : 31, height: 44)
                         .frame(maxHeight: .infinity, alignment: grid ? .top : .center)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClipPressStyle())
                 .accessibilityLabel(editing ? "حذف" : "خيارات المقطع")
                 }
                 .frame(width: grid ? 24 : 31, height: 44)
             }
             .padding(.horizontal, grid ? 8 : 10)
             .padding(.vertical, 7)
-            .background(surface, in: RoundedRectangle(cornerRadius: 12))
+            .background(surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(border))
+            .shadow(color: Color.black.opacity(isDark ? 0.25 : 0.05), radius: 8, y: 3)
         }
         .frame(height: grid ? 99 : 61)
     }
@@ -316,7 +328,7 @@ public struct Keyboard: View
             Divider()
             menuRow("حذف", icon: "trash") { edit(item, delete: true) }
         }
-        .background(keyboardBackground.opacity(0.98), in: RoundedRectangle(cornerRadius: 18))
+        .background(surface.opacity(0.98), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(border))
         .shadow(color: Color.black.opacity(0.19), radius: 14, y: 5)
         .transition(.offset(y: reduceMotion ? 0 : 10).combined(with: .opacity))
@@ -328,13 +340,14 @@ public struct Keyboard: View
                 Text(title)
                 Spacer()
                 Image(systemName: icon)
+                    .foregroundStyle(title == "حذف" ? Color(uiColor: .clipDestructive) : primary)
             }
             .font(.system(size: 14, weight: .medium))
             .padding(.horizontal, 14)
             .frame(height: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ClipPressStyle())
     }
 
     private func closeMenu() {
@@ -347,6 +360,17 @@ public struct Keyboard: View
         guard let text = representation.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
               let url = URL(string: text), let scheme = url.scheme?.lowercased() else { return false }
         return (scheme == "https" || scheme == "http") && url.host != nil
+    }
+}
+
+/// Modern press feedback without layout shift; respects Reduce Motion.
+private struct ClipPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }
 
@@ -379,7 +403,7 @@ private struct KeyboardGridCard: View {
             if compact {
                 Image(systemName: icon)
                     .font(.system(size: 18))
-                    .foregroundStyle(dark ? Color(white: 0.62) : Color(white: 0.55))
+                    .foregroundStyle(item.isPinned ? Color(uiColor: .clipAccentStrong) : Color(uiColor: .clipPrimaryStrong))
                     .frame(width: 30)
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -397,12 +421,12 @@ private struct KeyboardGridCard: View {
                 Text((item.isPinned ? "مثبّتة · " : "") + Self.timeFormatter.localizedString(for: item.date, relativeTo: Date()))
                     .font(.system(size: 10))
                     .lineLimit(1)
-                    .foregroundStyle(dark ? Color(white: 0.62) : Color(white: 0.48))
+                    .foregroundStyle(Color(uiColor: .clipMutedText))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !compact { Spacer(minLength: 0) }
             }
         }
-        .foregroundStyle(dark ? Color.white : Color.black)
+        .foregroundStyle(Color(uiColor: .clipInk))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .leading : .topLeading)
         .contentShape(Rectangle())
         .clipped()

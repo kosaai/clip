@@ -23,7 +23,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         // If using a storyboard, the `window` property will automatically be initialized and attached to the scene.
         // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
         guard let _ = (scene as? UIWindowScene) else { return }
-        self.window?.tintColor = .clipPink
+        self.window?.tintColor = .clipPrimaryStrong
         self.applyAppearance()
         
         if let context = connectionOptions.urlContexts.first
@@ -164,10 +164,10 @@ struct AutomaticSavingSetupView: View
 
                     Text("جديد في آي أو إس ٢٧")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color(uiColor: .clipPink))
+                        .foregroundStyle(Color(uiColor: .clipAccentStrong))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(Color(uiColor: .clipPink).opacity(0.10), in: Capsule())
+                        .background(Color(uiColor: .clipAccent).opacity(0.14), in: Capsule())
 
                     Text("إضافة اختصار")
                         .font(.largeTitle.bold())
@@ -204,7 +204,7 @@ struct AutomaticSavingSetupView: View
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .foregroundStyle(.white)
-                        .background(Color(uiColor: .clipPink), in: Capsule())
+                        .background(Color(uiColor: .clipAccentStrong), in: Capsule())
                 }
                 .buttonStyle(.plain)
 
@@ -219,7 +219,7 @@ struct AutomaticSavingSetupView: View
             .padding(.horizontal, 24)
             .padding(.bottom, 20)
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Color(uiColor: .clipBackground))
         .sheet(isPresented: $showInstructions) {
             NavigationStack {
                 ScrollView {
@@ -278,7 +278,7 @@ struct AutomaticSavingSetupView: View
             }
             .foregroundStyle(.white)
             .padding(20)
-            .background(LinearGradient(colors: [Color(uiColor: .clipPink), Color.black], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26))
+            .background(LinearGradient(colors: [Color(uiColor: .clipPrimaryStrong), Color(uiColor: .clipInk)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26))
             .padding(.horizontal, 28)
             .padding(.top, 98)
         }

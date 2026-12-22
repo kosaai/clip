@@ -27,7 +27,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         print(RoxasVersionNumber)
         UIView.appearance().semanticContentAttribute = .forceRightToLeft
         
-        self.window?.tintColor = .clipPink
+        self.window?.tintColor = .clipPrimaryStrong
         
         UserDefaults.shared.registerAppDefaults()
         
