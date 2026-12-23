@@ -191,18 +191,18 @@ private enum ClipOnboardingStep: Int, CaseIterable
         switch self {
         case .notifications: return "السماح بالإشعارات"
         case .location: return "السماح بالوصول إلى الموقع"
-        case .shortcut: return "إضافة Shortcut"
+        case .shortcut: return "إضافة \u{2066}Shortcut\u{2069}"
         }
     }
 
     var subtitle: String {
         switch self {
         case .notifications:
-            return "يستخدم Clip الإشعارات لحفظ ما تنسخه في الخلفية. يمكنك كتمها لاحقًا من الإعدادات."
+            return "يستخدم \u{2066}Clip\u{2069} الإشعارات لحفظ ما تنسخه في الخلفية. يمكنك كتمها لاحقًا من الإعدادات."
         case .location:
-            return "يحتاج Clip إلى الموقع ليعمل في الخلفية. اختر \u{201C}Allow While Using App\u{201D} ثم \u{201C}Always Allow\u{201D} عند الطلب."
+            return "يحتاج \u{2066}Clip\u{2069} إلى الموقع ليعمل في الخلفية. اختر «السماح أثناء استخدام التطبيق»، ثم «السماح دائمًا» عند الطلب."
         case .shortcut:
-            return "أضف Shortcut الخاص بـ Clip لحفظ الحافظة تلقائيًا دون فتح التطبيق."
+            return "أضف \u{2066}Shortcut\u{2069} الخاص بـ\u{2066}Clip\u{2069} لحفظ الحافظة تلقائيًا دون فتح التطبيق."
         }
     }
 
@@ -210,7 +210,7 @@ private enum ClipOnboardingStep: Int, CaseIterable
         switch self {
         case .notifications: return "السماح بالإشعارات"
         case .location: return "السماح بالموقع"
-        case .shortcut: return "إضافة Shortcut"
+        case .shortcut: return "إضافة \u{2066}Shortcut\u{2069}"
         }
     }
 }
@@ -237,10 +237,8 @@ private final class OnboardingPhoneView: UIView
         self.backgroundColor = .black
         self.layer.cornerRadius = 44
         self.layer.cornerCurve = .continuous
-        self.layer.shadowColor = UIColor.black.cgColor
-        self.layer.shadowOpacity = 0.18
-        self.layer.shadowRadius = 24
-        self.layer.shadowOffset = CGSize(width: 0, height: 12)
+        // No drop shadow: with the fade mask it left a grey rectangular
+        // artifact around the phone corners.
         // Bottom of the phone dissolves into the white sheet, like the reference.
         self.fadeMask.colors = [
             UIColor.white.cgColor,
@@ -312,25 +310,35 @@ private final class OnboardingPhoneView: UIView
     private func label(_ text: String, size: CGFloat, weight: UIFont.Weight, color: UIColor = .onboardingInk, alignment: NSTextAlignment = .right) -> UILabel
     {
         let label = UILabel()
-        label.text = text
-        label.font = .systemFont(ofSize: size, weight: weight)
-        label.textColor = color
-        label.textAlignment = alignment
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = alignment
+        paragraph.baseWritingDirection = .rightToLeft
+        paragraph.lineHeightMultiple = 1.45
+        paragraph.lineBreakMode = .byWordWrapping
+        label.attributedText = NSAttributedString(string: text, attributes: [
+            .font: UIFont.systemFont(ofSize: size, weight: weight),
+            .foregroundColor: color,
+            .paragraphStyle: paragraph
+        ])
         label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
         label.semanticContentAttribute = .forceRightToLeft
+        label.setContentCompressionResistancePriority(.required, for: .vertical)
+        label.setContentHuggingPriority(.required, for: .vertical)
         return label
     }
 
     private func pill(_ text: String) -> UILabel
     {
-        let label = self.label(text, size: 14, weight: .semibold, alignment: .center)
+        let label = self.label(text, size: 13.5, weight: .semibold, alignment: .center)
+        label.numberOfLines = 1
         label.backgroundColor = UIColor.white.withAlphaComponent(0.45)
         label.layer.cornerRadius = 18
         label.layer.cornerCurve = .continuous
         label.clipsToBounds = true
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.75
-        label.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        label.heightAnchor.constraint(equalToConstant: 40).isActive = true
         return label
     }
 
@@ -400,7 +408,7 @@ private final class OnboardingPhoneView: UIView
 
         let stack = UIStackView(arrangedSubviews: [
             iconRow,
-            self.label("يريد Clip إرسال إشعارات إليك", size: 15, weight: .bold),
+            self.label("يريد \u{2066}Clip\u{2069} إرسال إشعارات إليك", size: 15, weight: .bold),
             self.label("قد تتضمن الإشعارات تنبيهات وأصواتًا وشارات على الأيقونة. يمكنك ضبطها من الإعدادات.", size: 12, weight: .regular, color: .onboardingHex(0x4A4A52)),
             buttons
         ])
@@ -419,15 +427,15 @@ private final class OnboardingPhoneView: UIView
         iconRow.semanticContentAttribute = .forceLeftToRight
 
         let map = OnboardingMapView()
-        map.heightAnchor.constraint(equalToConstant: 76).isActive = true
+        map.heightAnchor.constraint(equalToConstant: 70).isActive = true
 
         let stack = UIStackView(arrangedSubviews: [
             iconRow,
-            self.label("السماح لـ Clip باستخدام موقعك؟", size: 14, weight: .bold),
-            self.label("يحتاج Clip إلى إذن الموقع ليعمل في الخلفية. بيانات موقعك لا تغادر هذا الجهاز أبدًا.", size: 11, weight: .regular, color: .onboardingHex(0x4A4A52)),
+            self.label("السماح لـ\u{2066}Clip\u{2069} باستخدام موقعك؟", size: 14.5, weight: .bold),
+            self.label("يحتاج \u{2066}Clip\u{2069} إلى إذن الموقع ليعمل في الخلفية. بيانات موقعك لا تغادر هذا الجهاز أبدًا.", size: 11.5, weight: .regular, color: .onboardingHex(0x4A4A52)),
             map,
             self.pill("السماح مرة واحدة"),
-            self.pill("السماح أثناء استخدام التطبيق"),
+            self.pill("السماح أثناء الاستخدام"),
             self.pill("عدم السماح")
         ])
         stack.axis = .vertical
@@ -731,7 +739,7 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         closeButton.translatesAutoresizingMaskIntoConstraints = false
         sheet.addSubview(closeButton)
 
-        self.badgeLabel.text = "جديد في iOS 27"
+        self.badgeLabel.text = "جديد في \u{2066}iOS 27\u{2069}"
         self.badgeLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         self.badgeLabel.textColor = .onboardingHex(0xE63B3B)
         self.badgeLabel.textAlignment = .center
@@ -828,8 +836,8 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
             self.contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -26),
             self.contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -8),
 
-            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 202),
-            self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.58),
+            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 236),
+            self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.66),
             self.phoneView.heightAnchor.constraint(equalTo: self.phoneView.widthAnchor, multiplier: 2.02),
 
             buttons.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 24),
@@ -859,14 +867,28 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         button.semanticContentAttribute = .forceLeftToRight
     }
 
+    private static func arabicText(_ text: String, size: CGFloat, weight: UIFont.Weight, color: UIColor) -> NSAttributedString
+    {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        paragraph.baseWritingDirection = .rightToLeft
+        paragraph.lineHeightMultiple = 1.45
+        paragraph.lineBreakMode = .byWordWrapping
+        return NSAttributedString(string: text, attributes: [
+            .font: UIFont.systemFont(ofSize: size, weight: weight),
+            .foregroundColor: color,
+            .paragraphStyle: paragraph
+        ])
+    }
+
     private func render(step: ClipOnboardingStep, animated: Bool)
     {
         self.step = step
         let apply = {
             self.phoneView.configure(step: step)
             self.badgeLabel.isHidden = step != .shortcut
-            self.titleLabel.text = step.title
-            self.subtitleLabel.text = step.subtitle
+            self.titleLabel.attributedText = Self.arabicText(step.title, size: 27, weight: .bold, color: .onboardingInk)
+            self.subtitleLabel.attributedText = Self.arabicText(step.subtitle, size: 16, weight: .regular, color: .onboardingGray)
             self.primaryButton.setTitle(step.primaryButtonTitle, for: .normal)
             self.primaryButton.accessibilityLabel = step.primaryButtonTitle
             self.secondaryButton.isHidden = step != .shortcut
