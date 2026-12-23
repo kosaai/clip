@@ -161,7 +161,7 @@ class HistoryViewController: UITableViewController
         self.becomeFirstResponder()
         if !self.didWarnAboutSharedStorage && Bundle.main.sharedAppGroupURL == nil && self.presentedViewController == nil {
             self.didWarnAboutSharedStorage = true
-            let alert = UIAlertController(title: NSLocalizedString("التخزين المشترك غير متاح", comment: ""), message: NSLocalizedString("يمكن لكليب الحفظ محليًا، لكن لوحة المفاتيح وملحق الإشعارات يتطلبان مجموعة تطبيقات مشتركة موقّعة بصورة صحيحة. لن يُنقل السجل المشترك السابق.", comment: ""), preferredStyle: .alert)
+            let alert = UIAlertController(title: NSLocalizedString("التخزين المشترك غير متاح", comment: ""), message: NSLocalizedString("يمكن ل\u{2066}Keep\u{2069} الحفظ محليًا، لكن لوحة المفاتيح وملحق الإشعارات يتطلبان مجموعة تطبيقات مشتركة موقّعة بصورة صحيحة. لن يُنقل السجل المشترك السابق.", comment: ""), preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: NSLocalizedString("حسنًا", comment: ""), style: .default))
             self.present(alert, animated: true)
         }

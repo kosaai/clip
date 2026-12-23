@@ -198,11 +198,11 @@ private enum ClipOnboardingStep: Int, CaseIterable
     var subtitle: String {
         switch self {
         case .notifications:
-            return "يستخدم \u{2066}Clip\u{2069} الإشعارات لحفظ ما تنسخه في الخلفية. يمكنك كتمها لاحقًا من الإعدادات."
+            return "يستخدم \u{2066}Keep\u{2069} الإشعارات لحفظ ما تنسخه في الخلفية. يمكنك كتمها لاحقًا من الإعدادات."
         case .location:
-            return "يحتاج \u{2066}Clip\u{2069} إلى الموقع ليعمل في الخلفية. اختر «السماح أثناء استخدام التطبيق»، ثم «السماح دائمًا» عند الطلب."
+            return "يحتاج \u{2066}Keep\u{2069} إلى الموقع ليعمل في الخلفية. اختر «السماح أثناء استخدام التطبيق»، ثم «السماح دائمًا» عند الطلب."
         case .shortcut:
-            return "أضف \u{2066}Shortcut\u{2069} الخاص بـ\u{2066}Clip\u{2069} لحفظ الحافظة تلقائيًا دون فتح التطبيق."
+            return "أضف \u{2066}Shortcut\u{2069} الخاص بـ\u{2066}Keep\u{2069} لحفظ الحافظة تلقائيًا دون فتح التطبيق."
         }
     }
 
@@ -408,7 +408,7 @@ private final class OnboardingPhoneView: UIView
 
         let stack = UIStackView(arrangedSubviews: [
             iconRow,
-            self.label("يريد \u{2066}Clip\u{2069} إرسال إشعارات إليك", size: 15, weight: .bold),
+            self.label("يريد \u{2066}Keep\u{2069} إرسال إشعارات إليك", size: 15, weight: .bold),
             self.label("قد تتضمن الإشعارات تنبيهات وأصواتًا وشارات على الأيقونة. يمكنك ضبطها من الإعدادات.", size: 12, weight: .regular, color: .onboardingHex(0x4A4A52)),
             buttons
         ])
@@ -431,8 +431,8 @@ private final class OnboardingPhoneView: UIView
 
         let stack = UIStackView(arrangedSubviews: [
             iconRow,
-            self.label("السماح لـ\u{2066}Clip\u{2069} باستخدام موقعك؟", size: 14.5, weight: .bold),
-            self.label("يحتاج \u{2066}Clip\u{2069} إلى إذن الموقع ليعمل في الخلفية. بيانات موقعك لا تغادر هذا الجهاز أبدًا.", size: 11.5, weight: .regular, color: .onboardingHex(0x4A4A52)),
+            self.label("السماح لـ\u{2066}Keep\u{2069} باستخدام موقعك؟", size: 14.5, weight: .bold),
+            self.label("يحتاج \u{2066}Keep\u{2069} إلى إذن الموقع ليعمل في الخلفية. بيانات موقعك لا تغادر هذا الجهاز أبدًا.", size: 11.5, weight: .regular, color: .onboardingHex(0x4A4A52)),
             map,
             self.pill("السماح مرة واحدة"),
             self.pill("السماح أثناء الاستخدام"),
@@ -479,7 +479,7 @@ private final class OnboardingPhoneView: UIView
         topRow.semanticContentAttribute = .forceLeftToRight
 
         let title = UILabel()
-        title.text = "Use Clip"
+        title.text = "Use Keep"
         title.font = .systemFont(ofSize: 24, weight: .bold)
         title.textColor = .white
         title.textAlignment = .left
@@ -1143,7 +1143,7 @@ struct AutomaticSavingSetupView: View
 
                     Text("إضافة اختصار")
                         .font(.largeTitle.bold())
-                    Text("احفظ محتوى الحافظة تلقائيًا دون فتح كليب.")
+                    Text("احفظ محتوى الحافظة تلقائيًا دون فتح \u{2066}Keep\u{2069}.")
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -1198,10 +1198,10 @@ struct AutomaticSavingSetupView: View
                     VStack(alignment: .leading, spacing: 18) {
                         Text("إنشاء التحكم التلقائي")
                             .font(.title2.bold())
-                        Text("١. أنشئ تحكمًا تلقائيًا عند تلقي إشعار من كليب، واضبط فلتر العنوان على عبارة تغيّر الحافظة المتوافقة مع الاختصار الحالي.")
+                        Text("١. أنشئ تحكمًا تلقائيًا عند تلقي إشعار من \u{2066}Keep\u{2069}، واضبط فلتر العنوان على عبارة تغيّر الحافظة المتوافقة مع الاختصار الحالي.")
                         Text("٢. أضف إجراء حفظ مقطع، واختر الحافظة في خانة المحتوى، دون إضافة شروط أخرى.")
                         Text("٣. اختر التشغيل فورًا إن ظهر، ثم شغّل الاختصار مرة واحدة واسمح بالوصول المطلوب.")
-                        Text("أبقِ إشعارات كليب مفعّلة. يمكنك إيقاف الشعارات والأصوات من الإعدادات.")
+                        Text("أبقِ إشعارات \u{2066}Keep\u{2069} مفعّلة. يمكنك إيقاف الشعارات والأصوات من الإعدادات.")
                             .foregroundStyle(.secondary)
                         ShortcutsLink()
                             .frame(maxWidth: .infinity)

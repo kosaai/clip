@@ -15,7 +15,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Clip</string>
+	<string>Keep</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -46,11 +46,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>يحتاج كليب إلى السماح بالوصول إلى الموقع دائمًا لإضافة موقعك إلى المقاطع المحفوظة تلقائيًا. لا تغادر بيانات موقعك هذا الجهاز.</string>
+	<string>يحتاج Keep إلى السماح بالوصول إلى الموقع دائمًا لإضافة موقعك إلى المقاطع المحفوظة تلقائيًا. لا تغادر بيانات موقعك هذا الجهاز.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>يحتاج كليب إلى إذن الموقع لإضافة موقعك إلى المقاطع المحفوظة تلقائيًا. لا تغادر بيانات موقعك هذا الجهاز.</string>
+	<string>يحتاج Keep إلى إذن الموقع لإضافة موقعك إلى المقاطع المحفوظة تلقائيًا. لا تغادر بيانات موقعك هذا الجهاز.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

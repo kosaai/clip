@@ -21,14 +21,14 @@ extension LocationManager
         var failureReason: String? {
             switch self
             {
-            case .requiresAlwaysAuthorization: return NSLocalizedString("يتطلّب كليب السماح بالوصول إلى الموقع دائمًا.", comment: "")
+            case .requiresAlwaysAuthorization: return NSLocalizedString("يتطلّب \u{2066}Keep\u{2069} السماح بالوصول إلى الموقع دائمًا.", comment: "")
             }
         }
         
         var recoverySuggestion: String? {
             switch self
             {
-            case .requiresAlwaysAuthorization: return NSLocalizedString("اسمح لكليب بالوصول إلى الموقع «دائمًا» في الإعدادات حتى يتمكّن من العمل في الخلفية.", comment: "")
+            case .requiresAlwaysAuthorization: return NSLocalizedString("اسمح ل\u{2066}Keep\u{2069} بالوصول إلى الموقع «دائمًا» في الإعدادات حتى يتمكّن من العمل في الخلفية.", comment: "")
             }
         }
         
