@@ -411,11 +411,9 @@ private final class OnboardingPhoneView: UIView
 
     private func makeLocationCard() -> UIView
     {
-        let icon = UIImageView(image: UIImage(systemName: "location.north.circle.fill"))
-        icon.tintColor = .systemBlue
-        icon.contentMode = .scaleAspectFit
-        icon.widthAnchor.constraint(equalToConstant: 42).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        let icon = OnboardingLocationIconView()
+        icon.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 46).isActive = true
         let iconRow = UIStackView(arrangedSubviews: [icon, UIView()])
         iconRow.axis = .horizontal
         iconRow.semanticContentAttribute = .forceLeftToRight
@@ -495,6 +493,111 @@ private final class OnboardingPhoneView: UIView
             stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -22)
         ])
         return card
+    }
+}
+
+/// Colourful map icon drawn in code, like the reference permission card:
+/// a rounded square of simplified map (green park, yellow and white roads,
+/// blue route) with a blue navigation arrow in a white-ringed circle.
+private final class OnboardingLocationIconView: UIView
+{
+    override init(frame: CGRect)
+    {
+        super.init(frame: frame)
+        self.backgroundColor = .clear
+        self.isOpaque = false
+        self.setContentHuggingPriority(.required, for: .horizontal)
+        self.setContentCompressionResistancePriority(.required, for: .horizontal)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func draw(_ rect: CGRect)
+    {
+        let w = rect.width
+        let h = rect.height
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * w, y: y * h) }
+
+        // Rounded-square tile, clipped so the map stays inside it.
+        let tile = UIBezierPath(roundedRect: rect, cornerRadius: w * 0.24)
+        tile.addClip()
+
+        // Pale map base.
+        UIColor.onboardingHex(0xF2EFE3).setFill()
+        UIRectFill(rect)
+
+        // Green park areas (top right and bottom left).
+        UIColor.onboardingHex(0x63D95E).setFill()
+        let parkTop = UIBezierPath()
+        parkTop.move(to: p(0.58, 0))
+        parkTop.addLine(to: p(1, 0))
+        parkTop.addLine(to: p(1, 0.52))
+        parkTop.addCurve(to: p(0.66, 0.34), controlPoint1: p(0.86, 0.42), controlPoint2: p(0.74, 0.30))
+        parkTop.addCurve(to: p(0.58, 0), controlPoint1: p(0.58, 0.22), controlPoint2: p(0.58, 0.10))
+        parkTop.close()
+        parkTop.fill()
+
+        UIColor.onboardingHex(0x8FE388).setFill()
+        let parkBottom = UIBezierPath()
+        parkBottom.move(to: p(0, 0.62))
+        parkBottom.addCurve(to: p(0.30, 1), controlPoint1: p(0.16, 0.74), controlPoint2: p(0.22, 0.88))
+        parkBottom.addLine(to: p(0, 1))
+        parkBottom.close()
+        parkBottom.fill()
+
+        // Pink city block, bottom left corner.
+        UIColor.onboardingHex(0xFF9EC7).setFill()
+        let block = UIBezierPath()
+        block.move(to: p(0, 0.78))
+        block.addLine(to: p(0.20, 0.86))
+        block.addLine(to: p(0.14, 1))
+        block.addLine(to: p(0, 1))
+        block.close()
+        block.fill()
+
+        // Roads: wide white diagonal, yellow road, thin white streets.
+        func road(from: CGPoint, to: CGPoint, width: CGFloat, color: UIColor)
+        {
+            let path = UIBezierPath()
+            path.move(to: from)
+            path.addLine(to: to)
+            path.lineWidth = width
+            path.lineCapStyle = .round
+            color.setStroke()
+            path.stroke()
+        }
+        road(from: p(-0.05, 0.38), to: p(1.05, 0.92), width: w * 0.20, color: .white)
+        road(from: p(0.30, 1.05), to: p(1.02, 0.30), width: w * 0.13, color: UIColor.onboardingHex(0xFFC933))
+        road(from: p(-0.05, 0.16), to: p(0.62, -0.05), width: w * 0.07, color: .white)
+        road(from: p(0.08, 1.05), to: p(0.34, 0.30), width: w * 0.06, color: .white)
+
+        // Blue route running down from the top.
+        let route = UIBezierPath()
+        route.move(to: p(0.40, -0.02))
+        route.addCurve(to: p(0.40, 0.46), controlPoint1: p(0.40, 0.16), controlPoint2: p(0.42, 0.30))
+        route.lineWidth = w * 0.15
+        route.lineCapStyle = .round
+        UIColor.onboardingHex(0x1E9BFF).setStroke()
+        route.stroke()
+
+        // Navigation arrow: blue circle, white ring, white arrow.
+        let center = p(0.40, 0.58)
+        let radius = w * 0.27
+        let circle = UIBezierPath(arcCenter: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+        UIColor.onboardingHex(0x0A84FF).setFill()
+        circle.fill()
+        circle.lineWidth = w * 0.055
+        UIColor.white.setStroke()
+        circle.stroke()
+
+        let arrow = UIBezierPath()
+        arrow.move(to: CGPoint(x: center.x, y: center.y - radius * 0.62))
+        arrow.addLine(to: CGPoint(x: center.x + radius * 0.48, y: center.y + radius * 0.52))
+        arrow.addLine(to: CGPoint(x: center.x, y: center.y + radius * 0.24))
+        arrow.addLine(to: CGPoint(x: center.x - radius * 0.48, y: center.y + radius * 0.52))
+        arrow.close()
+        UIColor.white.setFill()
+        arrow.fill()
     }
 }
 
