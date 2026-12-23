@@ -233,15 +233,15 @@ private final class OnboardingPhoneView: UIView
         self.isAccessibilityElement = false
         self.accessibilityElementsHidden = true
 
-        self.backgroundColor = .onboardingHex(0xE8762D)
-        self.layer.cornerRadius = 46
+        self.backgroundColor = .black
+        self.layer.cornerRadius = 44
         self.layer.cornerCurve = .continuous
         self.layer.shadowColor = UIColor.black.cgColor
         self.layer.shadowOpacity = 0.18
         self.layer.shadowRadius = 24
         self.layer.shadowOffset = CGSize(width: 0, height: 12)
 
-        self.screenView.layer.cornerRadius = 40
+        self.screenView.layer.cornerRadius = 42
         self.screenView.layer.cornerCurve = .continuous
         self.screenView.clipsToBounds = true
         self.screenView.translatesAutoresizingMaskIntoConstraints = false
@@ -257,17 +257,17 @@ private final class OnboardingPhoneView: UIView
         self.screenView.addSubview(self.cardContainer)
 
         NSLayoutConstraint.activate([
-            self.screenView.topAnchor.constraint(equalTo: self.topAnchor, constant: 7),
-            self.screenView.leadingAnchor.constraint(equalTo: self.leadingAnchor, constant: 7),
-            self.screenView.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -7),
-            self.screenView.bottomAnchor.constraint(equalTo: self.bottomAnchor, constant: -7),
+            self.screenView.topAnchor.constraint(equalTo: self.topAnchor, constant: 2.5),
+            self.screenView.leadingAnchor.constraint(equalTo: self.leadingAnchor, constant: 2.5),
+            self.screenView.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -2.5),
+            self.screenView.bottomAnchor.constraint(equalTo: self.bottomAnchor, constant: -2.5),
             island.topAnchor.constraint(equalTo: self.screenView.topAnchor, constant: 14),
             island.centerXAnchor.constraint(equalTo: self.screenView.centerXAnchor),
-            island.widthAnchor.constraint(equalToConstant: 92),
-            island.heightAnchor.constraint(equalToConstant: 26),
-            self.cardContainer.leadingAnchor.constraint(equalTo: self.screenView.leadingAnchor, constant: 18),
-            self.cardContainer.trailingAnchor.constraint(equalTo: self.screenView.trailingAnchor, constant: -18),
-            self.cardContainer.centerYAnchor.constraint(equalTo: self.screenView.centerYAnchor, constant: 28)
+            island.widthAnchor.constraint(equalToConstant: 76),
+            island.heightAnchor.constraint(equalToConstant: 22),
+            self.cardContainer.leadingAnchor.constraint(equalTo: self.screenView.leadingAnchor, constant: 14),
+            self.cardContainer.trailingAnchor.constraint(equalTo: self.screenView.trailingAnchor, constant: -14),
+            self.cardContainer.centerYAnchor.constraint(equalTo: self.screenView.centerYAnchor, constant: 18)
         ])
     }
 
@@ -292,7 +292,7 @@ private final class OnboardingPhoneView: UIView
         ])
     }
 
-    private func label(_ text: String, size: CGFloat, weight: UIFont.Weight, color: UIColor = .onboardingInk, alignment: NSTextAlignment = .left) -> UILabel
+    private func label(_ text: String, size: CGFloat, weight: UIFont.Weight, color: UIColor = .onboardingInk, alignment: NSTextAlignment = .right) -> UILabel
     {
         let label = UILabel()
         label.text = text
@@ -300,7 +300,7 @@ private final class OnboardingPhoneView: UIView
         label.textColor = color
         label.textAlignment = alignment
         label.numberOfLines = 0
-        label.semanticContentAttribute = .forceLeftToRight
+        label.semanticContentAttribute = .forceRightToLeft
         return label
     }
 
@@ -311,6 +311,8 @@ private final class OnboardingPhoneView: UIView
         label.layer.cornerRadius = 18
         label.layer.cornerCurve = .continuous
         label.clipsToBounds = true
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.75
         label.heightAnchor.constraint(equalToConstant: 36).isActive = true
         return label
     }
@@ -340,14 +342,14 @@ private final class OnboardingPhoneView: UIView
 
     private func makeNotificationsCard() -> UIView
     {
-        let buttons = UIStackView(arrangedSubviews: [self.pill("Don't Allow"), self.pill("Allow")])
+        let buttons = UIStackView(arrangedSubviews: [self.pill("عدم السماح"), self.pill("السماح")])
         buttons.axis = .horizontal
         buttons.spacing = 10
         buttons.distribution = .fillEqually
 
         let stack = UIStackView(arrangedSubviews: [
-            self.label("\u{201C}Clip\u{201D} Would Like to Send You Notifications", size: 16, weight: .bold),
-            self.label("Notifications may include alerts, sounds, and icon badges. These can be configured in Settings.", size: 13, weight: .regular, color: .onboardingHex(0x4A4A52)),
+            self.label("يريد Clip إرسال إشعارات إليك", size: 15, weight: .bold),
+            self.label("قد تتضمن الإشعارات تنبيهات وأصواتًا وشارات على الأيقونة. يمكنك ضبطها من الإعدادات.", size: 12, weight: .regular, color: .onboardingHex(0x4A4A52)),
             buttons
         ])
         stack.axis = .vertical
@@ -362,20 +364,20 @@ private final class OnboardingPhoneView: UIView
         icon.contentMode = .scaleAspectFit
         icon.widthAnchor.constraint(equalToConstant: 42).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 42).isActive = true
-        let iconRow = UIStackView(arrangedSubviews: [icon, UIView()])
+        let iconRow = UIStackView(arrangedSubviews: [UIView(), icon])
         iconRow.axis = .horizontal
 
         let map = OnboardingMapView()
-        map.heightAnchor.constraint(equalToConstant: 92).isActive = true
+        map.heightAnchor.constraint(equalToConstant: 76).isActive = true
 
         let stack = UIStackView(arrangedSubviews: [
             iconRow,
-            self.label("Allow \u{201C}Clip\u{201D} to use your location?", size: 15, weight: .bold),
-            self.label("Clip requires location permissions to tag clippings with your location. Your location data never leaves this device.", size: 12, weight: .regular, color: .onboardingHex(0x4A4A52)),
+            self.label("السماح لـ Clip باستخدام موقعك؟", size: 14, weight: .bold),
+            self.label("يحتاج Clip إلى إذن الموقع ليعمل في الخلفية. بيانات موقعك لا تغادر هذا الجهاز أبدًا.", size: 11, weight: .regular, color: .onboardingHex(0x4A4A52)),
             map,
-            self.pill("Allow Once"),
-            self.pill("Allow While Using App"),
-            self.pill("Don't Allow")
+            self.pill("السماح مرة واحدة"),
+            self.pill("السماح أثناء استخدام التطبيق"),
+            self.pill("عدم السماح")
         ])
         stack.axis = .vertical
         stack.spacing = 9
@@ -418,10 +420,11 @@ private final class OnboardingPhoneView: UIView
         topRow.axis = .horizontal
         topRow.alignment = .center
 
-        let title = self.label("Use Clip", size: 27, weight: .bold, color: .white)
-        let stack = UIStackView(arrangedSubviews: [topRow, title])
+        let title = self.label("استخدام Clip", size: 24, weight: .bold, color: .white)
+        let subtitle = self.label("احفظ الحافظة تلقائيًا دون فتح التطبيق", size: 13, weight: .regular, color: UIColor.white.withAlphaComponent(0.9))
+        let stack = UIStackView(arrangedSubviews: [topRow, title, subtitle])
         stack.axis = .vertical
-        stack.spacing = 44
+        stack.spacing = 18
         stack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
 
@@ -457,7 +460,7 @@ private final class OnboardingMapView: UIView
         self.layer.addSublayer(self.roadLayer)
 
         let precise = UILabel()
-        precise.text = "  Precise: On  "
+        precise.text = "  الموقع الدقيق: مفعّل  "
         precise.font = .systemFont(ofSize: 11, weight: .semibold)
         precise.textColor = .systemBlue
         precise.backgroundColor = UIColor.white.withAlphaComponent(0.9)
@@ -481,7 +484,7 @@ private final class OnboardingMapView: UIView
 
         NSLayoutConstraint.activate([
             precise.topAnchor.constraint(equalTo: self.topAnchor, constant: 8),
-            precise.leadingAnchor.constraint(equalTo: self.leadingAnchor, constant: 8),
+            precise.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -8),
             dot.centerXAnchor.constraint(equalTo: self.centerXAnchor, constant: 18),
             dot.centerYAnchor.constraint(equalTo: self.centerYAnchor, constant: 8),
             dot.widthAnchor.constraint(equalToConstant: 16),
@@ -583,14 +586,16 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         self.badgeLabel.heightAnchor.constraint(equalToConstant: 34).isActive = true
         self.badgeLabel.widthAnchor.constraint(equalToConstant: 150).isActive = true
 
-        self.titleLabel.font = .systemFont(ofSize: 30, weight: .bold)
+        self.titleLabel.font = .systemFont(ofSize: 27, weight: .bold)
         self.titleLabel.textColor = .onboardingInk
         self.titleLabel.textAlignment = .center
         self.titleLabel.semanticContentAttribute = .forceRightToLeft
         self.titleLabel.numberOfLines = 0
         self.titleLabel.adjustsFontForContentSizeCategory = true
 
-        self.subtitleLabel.font = .systemFont(ofSize: 17, weight: .regular)
+        self.subtitleLabel.font = .systemFont(ofSize: 16, weight: .regular)
+        self.subtitleLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+        self.titleLabel.setContentCompressionResistancePriority(.required, for: .vertical)
         self.subtitleLabel.textColor = .onboardingGray
         self.subtitleLabel.textAlignment = .center
         self.subtitleLabel.semanticContentAttribute = .forceRightToLeft
@@ -615,7 +620,7 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         [phoneContainer, badgeRow, self.titleLabel, self.subtitleLabel].forEach {
             self.contentStack.addArrangedSubview($0)
         }
-        self.contentStack.setCustomSpacing(22, after: phoneContainer)
+        self.contentStack.setCustomSpacing(16, after: phoneContainer)
         self.contentStack.setCustomSpacing(12, after: badgeRow)
         self.contentStack.translatesAutoresizingMaskIntoConstraints = false
 
@@ -665,9 +670,9 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
             self.contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -26),
             self.contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -8),
 
-            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 300),
-            self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.82),
-            self.phoneView.heightAnchor.constraint(equalTo: self.phoneView.widthAnchor, multiplier: 1.72),
+            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 218),
+            self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.64),
+            self.phoneView.heightAnchor.constraint(equalTo: self.phoneView.widthAnchor, multiplier: 2.02),
 
             buttons.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 24),
             buttons.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -24),
