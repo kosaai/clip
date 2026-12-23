@@ -38,6 +38,9 @@ public struct ClippingCell: View
     public var body: some View {
         let representation = self.pasteboardItem.preferredRepresentation
         let dateString = Formatter.clipFormatter.string(from: self.pasteboardItem.date, to: Date())
+        let trimmed = (representation?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let isNumber = representation?.type == .text && !trimmed.isEmpty && trimmed.allSatisfy { $0.isNumber || "+-. ".contains($0) }
+        let typeName = isNumber ? "رقم" : (representation?.type.localizedName ?? "غير معروف")
 
         return Group {
             VStack(alignment: .leading, spacing: 10) {
@@ -47,7 +50,7 @@ public struct ClippingCell: View
                             .font(.caption)
                             .accessibilityLabel("مثبّت")
                     }
-                    Text(representation?.type.localizedName ?? "غير معروف")
+                    Text(typeName)
                         .font(.headline)
                     
                     Spacer()

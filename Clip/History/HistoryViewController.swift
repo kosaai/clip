@@ -387,7 +387,9 @@ private extension HistoryViewController
             
             if let representation = item.preferredRepresentation
             {
-                cell.titleLabel.text = representation.type.localizedName
+                let trimmed = (representation.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let isNumber = representation.type == .text && !trimmed.isEmpty && trimmed.allSatisfy { $0.isNumber || "+-. ".contains($0) }
+                cell.titleLabel.text = isNumber ? "رقم" : representation.type.localizedName
                 
                 switch representation.type
                 {

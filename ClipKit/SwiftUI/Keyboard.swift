@@ -408,7 +408,7 @@ private struct KeyboardGridCard: View {
     var body: some View {
         let link = Keyboard.isLink(item)
         let isImage = item.preferredRepresentation?.type == .image
-        let type = isImage ? "Image" : (link ? "Link" : (isNumber ? "Number" : "Text"))
+        let type = isImage ? "صورة" : (link ? "رابط" : (isNumber ? "رقم" : "نص"))
         let magenta = Color(uiColor: .clipPrimaryStrong)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
