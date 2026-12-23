@@ -221,9 +221,10 @@ private enum ClipOnboardingStep: Int, CaseIterable
 private final class OnboardingPhoneView: UIView
 {
     private let screenView = OnboardingGradientView(colors: [
-        .onboardingHex(0xFF8A5C), .onboardingHex(0xFF2E88),
-        .onboardingHex(0xC86DD7), .onboardingHex(0xFFD29D)
+        .onboardingHex(0xFFE2D1), .onboardingHex(0xFFC9DE),
+        .onboardingHex(0xF4C8F0), .onboardingHex(0xFFF1E4)
     ])
+    private let fadeMask = CAGradientLayer()
     private let cardContainer = UIView()
 
     override init(frame: CGRect)
@@ -240,6 +241,16 @@ private final class OnboardingPhoneView: UIView
         self.layer.shadowOpacity = 0.18
         self.layer.shadowRadius = 24
         self.layer.shadowOffset = CGSize(width: 0, height: 12)
+        // Bottom of the phone dissolves into the white sheet, like the reference.
+        self.fadeMask.colors = [
+            UIColor.white.cgColor,
+            UIColor.white.cgColor,
+            UIColor.white.withAlphaComponent(0).cgColor
+        ]
+        self.fadeMask.locations = [0, 0.80, 1]
+        self.fadeMask.startPoint = CGPoint(x: 0.5, y: 0)
+        self.fadeMask.endPoint = CGPoint(x: 0.5, y: 1)
+        self.layer.mask = self.fadeMask
 
         self.screenView.layer.cornerRadius = 42
         self.screenView.layer.cornerCurve = .continuous
@@ -272,6 +283,12 @@ private final class OnboardingPhoneView: UIView
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews()
+    {
+        super.layoutSubviews()
+        self.fadeMask.frame = self.bounds
+    }
 
     func configure(step: ClipOnboardingStep)
     {
@@ -340,6 +357,36 @@ private final class OnboardingPhoneView: UIView
         return blur
     }
 
+    /// Pink rounded-square icon like the reference shortcut card.
+    private func cardIcon(systemName: String) -> UIView
+    {
+        let container = UIView()
+        container.layer.cornerRadius = 12
+        container.layer.cornerCurve = .continuous
+        container.clipsToBounds = true
+        container.setContentHuggingPriority(.required, for: .horizontal)
+        container.setContentCompressionResistancePriority(.required, for: .horizontal)
+        container.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        container.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        let gradient = OnboardingGradientView(colors: [.onboardingHex(0xFF7AC2), .onboardingHex(0xE6007E)])
+        gradient.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(gradient)
+        let symbol = UIImageView(image: UIImage(systemName: systemName, withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold)))
+        symbol.tintColor = .white
+        symbol.contentMode = .center
+        symbol.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(symbol)
+        NSLayoutConstraint.activate([
+            gradient.topAnchor.constraint(equalTo: container.topAnchor),
+            gradient.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            gradient.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            gradient.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            symbol.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            symbol.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+        ])
+        return container
+    }
+
     private func makeNotificationsCard() -> UIView
     {
         let buttons = UIStackView(arrangedSubviews: [self.pill("عدم السماح"), self.pill("السماح")])
@@ -347,7 +394,12 @@ private final class OnboardingPhoneView: UIView
         buttons.spacing = 10
         buttons.distribution = .fillEqually
 
+        let iconRow = UIStackView(arrangedSubviews: [self.cardIcon(systemName: "bell.fill"), UIView()])
+        iconRow.axis = .horizontal
+        iconRow.semanticContentAttribute = .forceLeftToRight
+
         let stack = UIStackView(arrangedSubviews: [
+            iconRow,
             self.label("يريد Clip إرسال إشعارات إليك", size: 15, weight: .bold),
             self.label("قد تتضمن الإشعارات تنبيهات وأصواتًا وشارات على الأيقونة. يمكنك ضبطها من الإعدادات.", size: 12, weight: .regular, color: .onboardingHex(0x4A4A52)),
             buttons
@@ -364,8 +416,9 @@ private final class OnboardingPhoneView: UIView
         icon.contentMode = .scaleAspectFit
         icon.widthAnchor.constraint(equalToConstant: 42).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 42).isActive = true
-        let iconRow = UIStackView(arrangedSubviews: [UIView(), icon])
+        let iconRow = UIStackView(arrangedSubviews: [icon, UIView()])
         iconRow.axis = .horizontal
+        iconRow.semanticContentAttribute = .forceLeftToRight
 
         let map = OnboardingMapView()
         map.heightAnchor.constraint(equalToConstant: 76).isActive = true
@@ -395,34 +448,37 @@ private final class OnboardingPhoneView: UIView
         card.layer.shadowRadius = 20
         card.layer.shadowOffset = CGSize(width: 0, height: 10)
 
-        let gradient = OnboardingGradientView(colors: [.onboardingHex(0xFF7A7A), .onboardingHex(0xFF2E63)])
+        let gradient = OnboardingGradientView(colors: [.onboardingHex(0xFF8A8A), .onboardingHex(0xFF5A76)])
         gradient.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(gradient)
 
-        let icon = UIImageView(image: UIImage(named: "OnboardingIcon") ?? UIImage(systemName: "clipboard.fill"))
-        icon.tintColor = .white
-        icon.contentMode = .scaleAspectFit
-        icon.layer.cornerRadius = 12
-        icon.clipsToBounds = true
-        icon.widthAnchor.constraint(equalToConstant: 46).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        let icon = self.cardIcon(systemName: "clipboard.fill")
 
-        let ellipsis = UIImageView(image: UIImage(systemName: "ellipsis"))
-        ellipsis.tintColor = .white
-        ellipsis.contentMode = .center
+        let ellipsis = UILabel()
+        ellipsis.text = "•••"
+        ellipsis.font = .systemFont(ofSize: 15, weight: .bold)
+        ellipsis.textColor = .white
+        ellipsis.textAlignment = .center
         ellipsis.backgroundColor = UIColor.white.withAlphaComponent(0.25)
         ellipsis.layer.cornerRadius = 21
         ellipsis.clipsToBounds = true
+        ellipsis.setContentHuggingPriority(.required, for: .horizontal)
+        ellipsis.setContentCompressionResistancePriority(.required, for: .horizontal)
         ellipsis.widthAnchor.constraint(equalToConstant: 42).isActive = true
         ellipsis.heightAnchor.constraint(equalToConstant: 42).isActive = true
 
         let topRow = UIStackView(arrangedSubviews: [icon, UIView(), ellipsis])
         topRow.axis = .horizontal
         topRow.alignment = .center
+        topRow.semanticContentAttribute = .forceLeftToRight
 
-        let title = self.label("استخدام Clip", size: 24, weight: .bold, color: .white)
-        let subtitle = self.label("احفظ الحافظة تلقائيًا دون فتح التطبيق", size: 13, weight: .regular, color: UIColor.white.withAlphaComponent(0.9))
-        let stack = UIStackView(arrangedSubviews: [topRow, title, subtitle])
+        let title = UILabel()
+        title.text = "Use Clip"
+        title.font = .systemFont(ofSize: 24, weight: .bold)
+        title.textColor = .white
+        title.textAlignment = .left
+        title.semanticContentAttribute = .forceLeftToRight
+        let stack = UIStackView(arrangedSubviews: [topRow, title])
         stack.axis = .vertical
         stack.spacing = 18
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -607,7 +663,7 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
 
         self.contentStack.axis = .vertical
         self.contentStack.alignment = .fill
-        self.contentStack.spacing = 16
+        self.contentStack.spacing = 12
         self.contentStack.semanticContentAttribute = .forceLeftToRight
         let phoneContainer = UIView()
         self.phoneView.translatesAutoresizingMaskIntoConstraints = false
@@ -620,7 +676,7 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         [phoneContainer, badgeRow, self.titleLabel, self.subtitleLabel].forEach {
             self.contentStack.addArrangedSubview($0)
         }
-        self.contentStack.setCustomSpacing(16, after: phoneContainer)
+        self.contentStack.setCustomSpacing(8, after: phoneContainer)
         self.contentStack.setCustomSpacing(12, after: badgeRow)
         self.contentStack.translatesAutoresizingMaskIntoConstraints = false
 
@@ -670,8 +726,8 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
             self.contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -26),
             self.contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -8),
 
-            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 218),
-            self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.64),
+            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 202),
+            self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.58),
             self.phoneView.heightAnchor.constraint(equalTo: self.phoneView.widthAnchor, multiplier: 2.02),
 
             buttons.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 24),
