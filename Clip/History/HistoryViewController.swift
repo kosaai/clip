@@ -82,6 +82,7 @@ class HistoryViewController: UITableViewController
         
         self.prototypeCell = ClippingTableViewCell.instantiate(with: ClippingTableViewCell.nib!)
         self.tableView.register(ClippingTableViewCell.nib, forCellReuseIdentifier: RSTCellContentGenericCellIdentifier)
+        self.setupCellConfiguration()
         self.updateDataSource()
         
         DatabaseManager.shared.persistentContainer.viewContext.undoManager = self.undoManager
@@ -231,25 +232,31 @@ extension HistoryViewController
     
     @objc override func delete(_ sender: Any?)
     {
-        guard let item = self.selectedItem else { return }
-        
+        guard let itemID = self.selectedItem?.objectID else { return }
         self.selectedItem = nil
+        self.deleteItem(withID: itemID)
+    }
+
+    /// Deletes by object identity, never by row position, so a reused cell
+    /// or a list that shifted under the tap cannot delete the wrong card.
+    /// A second tap on an already-deleted card is a no-op, not an error.
+    func deleteItem(withID itemID: NSManagedObjectID)
+    {
+        let context = DatabaseManager.shared.persistentContainer.viewContext
+        guard let item = self.items.first(where: { $0.objectID == itemID })
+                ?? (try? context.existingObject(with: itemID)) as? PasteboardItem,
+              !item.isDeleted, !item.isMarkedForDeletion else {
+            self.updateDataSource(animated: true)
+            return
+        }
         do {
             try DatabaseManager.shared.updateClipping(item, delete: true)
-            // Reload the authoritative snapshot immediately, rather than issuing
-            // animated row updates that can conflict with Core Data notifications.
+            // Apply the authoritative snapshot as a row diff (one smooth
+            // deletion animation). The Core Data change notification that
+            // follows finds identical IDs and does nothing, instead of
+            // reloading the whole list a second time.
             self.reloadPending = false
-            if UIAccessibility.isReduceMotionEnabled || self.tableView.window == nil {
-                self.updateDataSource()
-            } else {
-                UIView.transition(with: self.tableView,
-                                  duration: 0.18,
-                                  options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState],
-                                  animations: {
-                    self.updateDataSource()
-                    self.tableView.layoutIfNeeded()
-                }, completion: nil)
-            }
+            self.updateDataSource(animated: true)
         } catch {
             self.present(error)
             self.scheduleReload()
@@ -341,7 +348,7 @@ private extension HistoryViewController
         //    .store(in: &self.cancellables)
     }
     
-    func loadItems()
+    func fetchItems() -> [PasteboardItem]
     {
         let fetchRequest = PasteboardItem.historyFetchRequest()
         fetchRequest.returnsObjectsAsFaults = false
@@ -360,7 +367,11 @@ private extension HistoryViewController
             fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [originalPredicate, searchPredicate])
         }
         
-        self.items = PasteboardItem.visibleHistory((try? DatabaseManager.shared.persistentContainer.viewContext.fetch(fetchRequest)) ?? [])
+        return PasteboardItem.visibleHistory((try? DatabaseManager.shared.persistentContainer.viewContext.fetch(fetchRequest)) ?? [])
+    }
+
+    func setupCellConfiguration()
+    {
         self.configureCell = { [weak self] (cell, item, indexPath) in
             cell.contentLabel.isHidden = false
             cell.contentImageView.isHidden = true
@@ -368,21 +379,22 @@ private extension HistoryViewController
             cell.contentImageView.isIndicatingActivity = false
             
             self?.updateDate(for: cell, item: item)
-            cell.onCopy = { [weak self, weak item] in
-                guard let self, let item else { return }
+            // Capture identity, not the object/row: resolve at tap time so
+            // a reused cell can never act on a stale or shifted card.
+            let itemID = item.objectID
+            cell.onCopy = { [weak self] in
+                guard let self, let item = self.items.first(where: { $0.objectID == itemID }) else { return }
                 self.selectedItem = item
                 self.copy(nil)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
-            cell.onShare = { [weak self, weak item] in
-                guard let self, let item else { return }
+            cell.onShare = { [weak self] in
+                guard let self, let item = self.items.first(where: { $0.objectID == itemID }) else { return }
                 self.selectedItem = item
                 self._share(nil)
             }
-            cell.onDelete = { [weak self, weak item] in
-                guard let self, let item else { return }
-                self.selectedItem = item
-                self.delete(nil)
+            cell.onDelete = { [weak self] in
+                self?.deleteItem(withID: itemID)
             }
             
             if let representation = item.preferredRepresentation
@@ -442,18 +454,69 @@ private extension HistoryViewController
         return gradientView
     }
     
-    func updateDataSource()
+    /// Applies the latest snapshot as an identity diff instead of a full
+    /// reload: deleting one card animates only that row, the scroll
+    /// position and cached heights survive, and a follow-up Core Data
+    /// notification with the same IDs is a no-op. A reorder (pin/unpin)
+    /// falls back to a reload that restores the scroll offset.
+    func updateDataSource(animated: Bool = false)
     {
         self.stopUpdating()
-        
-        self.loadItems()
+        defer { self.startUpdating() }
+
+        let oldItems = self.items
+        let newItems = self.fetchItems()
         self.tableView.dataSource = self
         self.tableView.prefetchDataSource = nil
-        self.cachedHeights.removeAll()
-        self.tableView.reloadData()
+
+        let oldIDs = oldItems.map(\.objectID)
+        let newIDs = newItems.map(\.objectID)
+        self.items = newItems
         self.updateItemCount()
-        
-        self.startUpdating()
+
+        guard oldIDs != newIDs else {
+            // Same cards (e.g. our own delete echoing back, or a pin label
+            // change): refresh visible rows in place, no jump, no flicker.
+            if let visible = self.tableView.indexPathsForVisibleRows, !visible.isEmpty {
+                self.tableView.reloadRows(at: visible, with: .none)
+            }
+            return
+        }
+
+        let oldIDSet = Set(oldIDs)
+        let newIDSet = Set(newIDs)
+        for deletedID in oldIDSet.subtracting(newIDSet) {
+            self.cachedHeights.removeValue(forKey: deletedID)
+        }
+        let commonOld = oldIDs.filter { newIDSet.contains($0) }
+        let commonNew = newIDs.filter { oldIDSet.contains($0) }
+        let animate = animated && !UIAccessibility.isReduceMotionEnabled && self.tableView.window != nil
+
+        guard commonOld == commonNew, animate else {
+            let offset = self.tableView.contentOffset
+            self.tableView.reloadData()
+            self.tableView.layoutIfNeeded()
+            let minY = -self.tableView.adjustedContentInset.top
+            let maxY = max(minY, self.tableView.contentSize.height - self.tableView.bounds.height + self.tableView.adjustedContentInset.bottom)
+            self.tableView.contentOffset = CGPoint(x: offset.x, y: min(max(offset.y, minY), maxY))
+            return
+        }
+
+        // One clean deletion/insertion animation; entrance animation must
+        // not replay on rows that shift up.
+        self.didAnimateEntrance = true
+        for cell in self.tableView.visibleCells {
+            cell.alpha = 1
+            cell.transform = .identity
+        }
+        let deletedRows = oldIDs.enumerated().filter { !newIDSet.contains($0.element) }
+            .map { IndexPath(row: $0.offset, section: 0) }
+        let insertedRows = newIDs.enumerated().filter { !oldIDSet.contains($0.element) }
+            .map { IndexPath(row: $0.offset, section: 0) }
+        self.tableView.performBatchUpdates {
+            self.tableView.deleteRows(at: deletedRows, with: .fade)
+            self.tableView.insertRows(at: insertedRows, with: .fade)
+        }
     }
     
     func updateDate(for cell: ClippingTableViewCell, item: PasteboardItem)
@@ -639,7 +702,11 @@ extension HistoryViewController
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { items.count }
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: RSTCellContentGenericCellIdentifier, for: indexPath) as! ClippingTableViewCell
-        if items.indices.contains(indexPath.row), !items[indexPath.row].isDeleted, !items[indexPath.row].isMarkedForDeletion { configureCell(cell, items[indexPath.row], indexPath) }
+        if items.indices.contains(indexPath.row), !items[indexPath.row].isDeleted, !items[indexPath.row].isMarkedForDeletion {
+            configureCell(cell, items[indexPath.row], indexPath)
+        } else {
+            cell.resetContent()
+        }
         return cell
     }
     @objc private func historyContextChanged(_ notification: Notification) {
@@ -702,26 +769,25 @@ extension HistoryViewController
     {
         guard self.items.indices.contains(indexPath.row) else { return nil }
         let item = self.items[indexPath.row]
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self, weak item] _ in
-            guard let self, let item else { return nil }
+        let itemID = item.objectID
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            guard let self, let item = self.items.first(where: { $0.objectID == itemID }) else { return nil }
             let pin = UIAction(title: item.isPinned ? "إلغاء التثبيت" : "تثبيت",
-                               image: UIImage(systemName: item.isPinned ? "pin.slash" : "pin")) { [weak self, weak item] _ in
-                guard let self, let item else { return }
+                               image: UIImage(systemName: item.isPinned ? "pin.slash" : "pin")) { [weak self] _ in
+                guard let self, let item = self.items.first(where: { $0.objectID == itemID }) else { return }
                 do {
                     try DatabaseManager.shared.updateClipping(item, pinned: !item.isPinned)
-                    self.cachedHeights.removeAll()
-                    self.updateItemCount()
+                    self.reloadPending = false
+                    self.updateDataSource(animated: true)
                 } catch { self.present(error) }
             }
-            let copy = UIAction(title: "نسخ", image: UIImage(systemName: "doc.on.doc")) { [weak self, weak item] _ in
-                guard let self, let item else { return }
+            let copy = UIAction(title: "نسخ", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
+                guard let self, let item = self.items.first(where: { $0.objectID == itemID }) else { return }
                 self.selectedItem = item
                 self.copy(nil)
             }
-            let delete = UIAction(title: "حذف", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self, weak item] _ in
-                guard let self, let item else { return }
-                self.selectedItem = item
-                self.delete(nil)
+            let delete = UIAction(title: "حذف", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
+                self?.deleteItem(withID: itemID)
             }
             return UIMenu(children: [pin, copy, delete])
         }

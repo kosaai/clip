@@ -225,6 +225,10 @@ public extension DatabaseManager
     @MainActor
     func updateClipping(_ item: PasteboardItem, pinned: Bool? = nil, delete: Bool = false) throws
     {
+        // Deleting an already-deleted card (double tap, or the other
+        // process deleted it first) is a successful no-op, not an error
+        // alert on top of the list.
+        if delete, item.isDeleted || item.isMarkedForDeletion { return }
         guard let context = item.managedObjectContext, !item.isDeleted, !item.isMarkedForDeletion else {
             throw PasteboardError.noItem
         }

@@ -118,7 +118,6 @@ public struct Keyboard: View
                                 }
                             }
                             .padding(.top, 2)
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: filteredItems.map(\.objectID))
                         }
                         .scrollIndicators(.hidden)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -454,11 +453,21 @@ private extension Keyboard
     @MainActor
     func edit(_ item: PasteboardItem, pinned: Bool? = nil, delete: Bool = false)
     {
+        // Close the menu instantly so its animation cannot fight the
+        // card-removal animation; the delete itself is the one animation.
+        self.activeMenu = nil
         do {
-            try DatabaseManager.shared.updateClipping(item, pinned: pinned, delete: delete)
-            self.closeMenu()
+            if delete {
+                var deleteError: Error?
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                    do { try DatabaseManager.shared.updateClipping(item, pinned: pinned, delete: delete) }
+                    catch { deleteError = error }
+                }
+                if let deleteError { throw deleteError }
+            } else {
+                try DatabaseManager.shared.updateClipping(item, pinned: pinned, delete: delete)
+            }
         } catch {
-            self.closeMenu()
             self.editError = error.localizedDescription
         }
     }

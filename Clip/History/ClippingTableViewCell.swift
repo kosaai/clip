@@ -34,9 +34,27 @@ class ClippingTableViewCell: UITableViewCell
     override func prepareForReuse()
     {
         super.prepareForReuse()
+        self.resetContent()
+    }
+
+    /// Clears every trace of the previous card, so a reused cell never
+    /// shows stale text/image or fires the previous card's actions, and
+    /// an interrupted entrance/deletion animation cannot leave it faded
+    /// or shifted.
+    func resetContent()
+    {
         self.onCopy = nil
         self.onShare = nil
         self.onDelete = nil
+        self.titleLabel?.text = nil
+        self.dateLabel?.text = nil
+        self.contentLabel?.text = nil
+        self.contentLabel?.isHidden = false
+        self.contentImageView?.image = nil
+        self.contentImageView?.isHidden = true
+        self.locationButton?.isHidden = true
+        self.alpha = 1
+        self.transform = .identity
     }
 
     override func awakeFromNib()
