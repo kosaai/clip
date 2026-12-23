@@ -72,6 +72,14 @@ class KeyboardViewController: UIInputViewController
         super.viewWillAppear(animated)
         DatabaseManager.shared.refresh()
         self.applyKeyboardSettings()
+
+        // Catch up on anything copied while the app was suspended: opening
+        // the keyboard is a foreground moment where the clipboard can be
+        // read. Deduplicated by changeCount, so this is a no-op when the
+        // current clipboard was already captured.
+        if self.hasFullAccess, Bundle.main.sharedAppGroupURL != nil {
+            DatabaseManager.shared.captureCurrentPasteboard(location: nil, isBackgroundAttempt: false) { _ in }
+        }
     }
 
     private func makeRootView() -> AnyView

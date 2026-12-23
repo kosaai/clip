@@ -37,6 +37,7 @@ class ApplicationMonitor
     private(set) var isMonitoring = false
     
     private var backgroundTaskID: UIBackgroundTaskIdentifier?
+    private var isInBackground = false
 }
 
 extension ApplicationMonitor
@@ -52,7 +53,6 @@ extension ApplicationMonitor
             switch result
             {
             case .success:
-                self.scheduleApplicationQuitNotification()
                 // On first launch the onboarding screen explains location
                 // access before the system prompt and starts this itself.
                 if ClipOnboarding.isCompleted {
@@ -69,6 +69,38 @@ extension ApplicationMonitor
     }
 }
 
+extension ApplicationMonitor
+{
+    /// Called whenever the app returns to the foreground: clear any stale
+    /// "stopped" notification and restart monitoring pieces that iOS may
+    /// have suspended or that only became permitted while we were away
+    /// (for example "Always" location granted in Settings).
+    func resumeMonitoring()
+    {
+        self.cancelApplicationQuitNotification()
+        guard self.isMonitoring else {
+            self.start()
+            return
+        }
+        if ClipOnboarding.isCompleted, self.locationManager.isAuthorizedAlways {
+            self.locationManager.start()
+        }
+    }
+
+    func didEnterBackground()
+    {
+        self.isInBackground = true
+        guard self.isMonitoring else { return }
+        self.scheduleApplicationQuitNotification()
+    }
+
+    func willEnterForeground()
+    {
+        self.isInBackground = false
+        self.cancelApplicationQuitNotification()
+    }
+}
+
 private extension ApplicationMonitor
 {
     func registerForNotifications()
@@ -79,19 +111,23 @@ private extension ApplicationMonitor
     
     func scheduleApplicationQuitNotification()
     {
-        let delay = 5 as TimeInterval
+        // Heartbeat every 4 minutes while the app is alive in the
+        // background; the notification only fires if no heartbeat ran
+        // for 12 minutes, i.e. iOS really stopped the app. It is a single
+        // notification, not a repeating nag every few seconds.
+        let delay = 240 as TimeInterval
         
         let content = UNMutableNotificationContent()
         content.title = NSLocalizedString("توقّف التطبيق عن العمل", comment: "")
         content.body = NSLocalizedString("اضغط على هذا الإشعار لاستئناف مراقبة الحافظة.", comment: "")
         
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay + 1, repeats: false)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay * 3, repeats: false)
         
         let request = UNNotificationRequest(identifier: UserNotification.appStoppedRunning.rawValue, content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request)
         
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            guard self.isMonitoring else { return }
+            guard self.isMonitoring, self.isInBackground else { return }
             // If app is still running at this point, we schedule another notification with same identifier.
             // This prevents the currently scheduled notification from displaying, and starts another countdown timer.
             self.scheduleApplicationQuitNotification()

@@ -65,16 +65,25 @@ class LocationManager: NSObject, ObservableObject
         return self.locationManager.location
     }
 
+    var isAuthorizedAlways: Bool {
+        return self.locationManager.authorizationStatus == .authorizedAlways
+    }
+
     private let locationManager: CLLocationManager
     
     override init()
     {
         self.locationManager = CLLocationManager()
-        self.locationManager.distanceFilter = CLLocationDistanceMax
+        // Continuous updates keep the app alive in the background so
+        // pasteboard changes are noticed. A maximum distance filter with
+        // reduced accuracy meant almost no updates while stationary, so
+        // iOS suspended the app and copies were missed.
+        self.locationManager.distanceFilter = kCLDistanceFilterNone
         self.locationManager.pausesLocationUpdatesAutomatically = false
         self.locationManager.allowsBackgroundLocationUpdates = true
-        
-        self.locationManager.desiredAccuracy = kCLLocationAccuracyReduced
+        self.locationManager.activityType = .other
+
+        self.locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         
         super.init()
         

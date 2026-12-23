@@ -57,37 +57,32 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
     {
         // Called as the scene transitions from the background to the foreground.
         // Use this method to undo the changes made on entering the background.
-        
+
         self.applyAppearance()
+        ApplicationMonitor.shared.willEnterForeground()
+        ApplicationMonitor.shared.resumeMonitoring()
         guard DatabaseManager.shared.isStarted else { return }
-        
+
         DatabaseManager.shared.refresh()
-
-        // On iOS 27 the notification-triggered Shortcuts automation owns
-        // automatic capture. Reading the clipboard again on foreground entry
-        // repeats the last item (potentially with different representations).
-        guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 else { return }
-
-        let location = ApplicationMonitor.shared.locationManager.location
-        DatabaseManager.shared.savePasteboard(location: location) { (result) in
-            do
-            {
-                try result.get()
-                print("Saved clipboard upon returning to foreground!")
-            }
-            catch PasteboardError.noItem, PasteboardError.duplicateItem
-            {
-                // Ignore
-            }
-            catch
-            {
-                print("Failed to save clipboard upon returning to app.")
-            }
-        }
+        self.captureCurrentClipboard()
     }
-    
+
+    /// Saves whatever is on the clipboard now if it changed since the last
+    /// capture. This is the reliable catch-up path on every iOS version:
+    /// background capture depends on iOS keeping the app alive and on the
+    /// Shortcuts automation, so anything missed is saved on return instead
+    /// of being lost.
+    private func captureCurrentClipboard()
+    {
+        let location = ApplicationMonitor.shared.locationManager.location
+        DatabaseManager.shared.captureCurrentPasteboard(location: location, isBackgroundAttempt: false) { _ in }
+    }
+
     func sceneDidBecomeActive(_ scene: UIScene)
     {
+        ApplicationMonitor.shared.resumeMonitoring()
+        self.captureCurrentClipboard()
+
         // First-launch onboarding is shown only in a visible app scene,
         // never by a background intent, and only until it is completed
         // or dismissed once.
@@ -115,10 +110,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         // Audio extension hack to access pasteboard doesn't work in simulator, so for testing just start background task.
         RSTBeginBackgroundTask("com.rileytestut.Clip.simulatorBackgroundTask")
         #endif
-        
+
+        ApplicationMonitor.shared.didEnterBackground()
         DatabaseManager.shared.purge()
     }
-    
+
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>)
     {
         guard let context = URLContexts.first else { return }

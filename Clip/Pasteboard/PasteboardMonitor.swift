@@ -31,7 +31,6 @@ class PasteboardMonitor
     private(set) var supportsBackgroundMonitoring = false
     private var ignoreUntil: TimeInterval = 0
     private var lastEvent: TimeInterval = -.infinity
-    private var lastForegroundChangeCount: Int?
     private var notificationGeneration = 0
 
     fileprivate func ignoreNextChange()
@@ -106,55 +105,72 @@ private extension PasteboardMonitor
             let now = ProcessInfo.processInfo.systemUptime
             if now < self.ignoreUntil { return }
 
-            if UIApplication.shared.applicationState != .background
-            {
-                guard !UIPasteboard.general.contains(pasteboardTypes: [UTI.clipping]) else { return }
-                let count = UIPasteboard.general.changeCount
-                guard self.lastForegroundChangeCount != count else { return }
-                self.lastForegroundChangeCount = count
-            }
-            else
-            {
-                // Background change events do not establish that pasteboard
-                // contents are readable. Do not read the contents here.
+            let isBackground = UIApplication.shared.applicationState == .background
+            if isBackground {
+                // Coalesce bursts; the latest clipboard is still caught by
+                // the foreground/keyboard capture if a copy is coalesced.
                 guard now - self.lastEvent >= 0.35 else { return }
             }
-
             self.lastEvent = now
             self.notificationGeneration += 1
             let generation = self.notificationGeneration
-            let center = UNUserNotificationCenter.current()
-            center.getNotificationSettings { settings in
+
+            // Try to save immediately. In the foreground this is the normal
+            // path and no notification is needed. In the background iOS may
+            // refuse the pasteboard read; only then fall back to the
+            // notification that triggers the Shortcuts automation (or can
+            // be expanded to save manually).
+            let location = ApplicationMonitor.shared.locationManager.location
+            DatabaseManager.shared.captureCurrentPasteboard(location: location, isBackgroundAttempt: isBackground) { result in
                 DispatchQueue.main.async {
-                    guard generation == self.notificationGeneration else { return }
-                    guard settings.authorizationStatus == .authorized ||
-                          settings.authorizationStatus == .provisional ||
-                          settings.authorizationStatus == .ephemeral else { return }
-
-                    let content = UNMutableNotificationContent()
-                    content.categoryIdentifier = UNNotificationCategory.clipboardReaderIdentifier
-                    content.title = "تم تغيير الحافظة"
-                    content.body = NSLocalizedString("يُحفظ عبر الاختصارات، أو وسّع الإشعار للحفظ يدويًا.", comment: "")
-
-                    if let location = ApplicationMonitor.shared.locationManager.location
+                    switch result
                     {
-                        content.userInfo = [
-                            UNNotification.latitudeUserInfoKey: location.coordinate.latitude,
-                            UNNotification.longitudeUserInfoKey: location.coordinate.longitude
-                        ]
+                    case .success, .failure(PasteboardError.duplicateItem):
+                        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
+                    case .failure:
+                        guard isBackground, generation == self.notificationGeneration else { return }
+                        self.postClipboardChangedNotification(generation: generation)
                     }
+                }
+            }
+        }
+    }
 
-                    // One pending notification; don't expose clipboard text.
-                    center.removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
-                    let request = UNNotificationRequest(identifier: "ClipboardChanged", content: content, trigger: nil)
-                    center.add(request) { error in
-                        if let error = error {
-                            NSLog("Clip: notification failed: %@", error.localizedDescription)
-                        }
+    private func postClipboardChangedNotification(generation: Int)
+    {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            DispatchQueue.main.async {
+                guard generation == self.notificationGeneration else { return }
+                guard settings.authorizationStatus == .authorized ||
+                      settings.authorizationStatus == .provisional ||
+                      settings.authorizationStatus == .ephemeral else { return }
+
+                let content = UNMutableNotificationContent()
+                content.categoryIdentifier = UNNotificationCategory.clipboardReaderIdentifier
+                // Keep the English phrase: existing Shortcuts automations
+                // filter the notification title for "Clipboard Changed".
+                content.title = "تم تغيير الحافظة · Clipboard Changed"
+                content.body = NSLocalizedString("يُحفظ عبر الاختصارات، أو وسّع الإشعار للحفظ يدويًا.", comment: "")
+
+                if let location = ApplicationMonitor.shared.locationManager.location
+                {
+                    content.userInfo = [
+                        UNNotification.latitudeUserInfoKey: location.coordinate.latitude,
+                        UNNotification.longitudeUserInfoKey: location.coordinate.longitude
+                    ]
+                }
+
+                // One pending notification; don't expose clipboard text.
+                center.removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
+                let request = UNNotificationRequest(identifier: "ClipboardChanged", content: content, trigger: nil)
+                center.add(request) { error in
+                    if let error = error {
+                        NSLog("Clip: notification failed: %@", error.localizedDescription)
                     }
-                    if settings.soundSetting == .enabled {
-                        UIDevice.current.vibrate()
-                    }
+                }
+                if settings.soundSetting == .enabled {
+                    UIDevice.current.vibrate()
                 }
             }
         }

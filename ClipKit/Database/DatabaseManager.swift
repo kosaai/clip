@@ -269,6 +269,75 @@ public extension DatabaseManager
         self.saveItem(text: nil, location: location, completionHandler: completionHandler)
     }
 
+    /// Captures the current pasteboard once per changeCount.
+    ///
+    /// The last handled changeCount is persisted in the shared defaults so
+    /// reopening the app or keyboard does not re-read (and re-prompt for)
+    /// a clipboard that was already captured. A failed background attempt
+    /// is not marked handled, because iOS may simply have refused the
+    /// background read; the next foreground/keyboard capture retries it.
+    /// A failed foreground attempt is marked handled so the system paste
+    /// prompt is not shown again for the same copy.
+    func captureCurrentPasteboard(location: CLLocation?, isBackgroundAttempt: Bool, completionHandler: @escaping (Result<Void, Error>) -> Void)
+    {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { self.captureCurrentPasteboard(location: location, isBackgroundAttempt: isBackgroundAttempt, completionHandler: completionHandler) }
+            return
+        }
+
+        // Wait for the store instead of failing (and marking the copy
+        // handled) when capture is requested during launch/keyboard load.
+        guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else {
+            self.prepare { result in
+                DispatchQueue.main.async {
+                    switch result
+                    {
+                    case .success:
+                        self.captureCurrentPasteboard(location: location, isBackgroundAttempt: isBackgroundAttempt, completionHandler: completionHandler)
+                    case .failure(let error):
+                        completionHandler(.failure(error))
+                    }
+                }
+            }
+            return
+        }
+
+        let pasteboard = UIPasteboard.general
+        let count = pasteboard.changeCount
+        let defaults = UserDefaults.shared
+        if defaults.object(forKey: "clipLastCapturedChangeCount") as? Int == count,
+           let handledAt = defaults.object(forKey: "clipLastCapturedChangeDate") as? Date,
+           Date().timeIntervalSince(handledAt) < 7 * 24 * 60 * 60 {
+            completionHandler(.failure(PasteboardError.duplicateItem))
+            return
+        }
+
+        func markHandled()
+        {
+            defaults.set(count, forKey: "clipLastCapturedChangeCount")
+            defaults.set(Date(), forKey: "clipLastCapturedChangeDate")
+        }
+
+        // Our own keyboard/app paste, or an empty pasteboard: nothing to do.
+        guard !pasteboard.contains(pasteboardTypes: [UTI.clipping]),
+              pasteboard.hasStrings || pasteboard.hasImages || pasteboard.hasURLs else {
+            markHandled()
+            completionHandler(.failure(PasteboardError.noItem))
+            return
+        }
+
+        self.savePasteboard(location: location) { result in
+            switch result
+            {
+            case .success, .failure(PasteboardError.duplicateItem), .failure(PasteboardError.unsupportedItem):
+                markHandled()
+            case .failure:
+                if !isBackgroundAttempt { markHandled() }
+            }
+            completionHandler(result)
+        }
+    }
+
     private func saveItem(text: String?, location: CLLocation?, suppliedProvider: NSItemProvider? = nil, completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
         guard Thread.isMainThread else {
