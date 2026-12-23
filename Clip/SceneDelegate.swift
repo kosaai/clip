@@ -609,38 +609,44 @@ private final class OnboardingLocationIconView: UIView
     }
 }
 
-/// Small programmatic map illustration for the location card.
+/// Programmatic map illustration for the location card, drawn like a real
+/// iPhone map: tilted street grid, city blocks, a park and a blue dot.
 private final class OnboardingMapView: UIView
 {
-    private let roadLayer = CAShapeLayer()
-
     override init(frame: CGRect)
     {
         super.init(frame: frame)
-        self.backgroundColor = .onboardingHex(0xE9F2E4)
+        self.backgroundColor = .onboardingHex(0xEDEBE2)
         self.layer.cornerRadius = 16
         self.layer.cornerCurve = .continuous
         self.clipsToBounds = true
-        self.roadLayer.strokeColor = UIColor.white.cgColor
-        self.roadLayer.lineWidth = 7
-        self.roadLayer.lineCap = .round
-        self.layer.addSublayer(self.roadLayer)
+        self.contentMode = .redraw
 
         let precise = UILabel()
         precise.text = "  الموقع الدقيق: مفعّل  "
         precise.font = .systemFont(ofSize: 11, weight: .semibold)
         precise.textColor = .systemBlue
-        precise.backgroundColor = UIColor.white.withAlphaComponent(0.9)
+        precise.backgroundColor = UIColor.white.withAlphaComponent(0.92)
         precise.layer.cornerRadius = 9
         precise.clipsToBounds = true
         precise.translatesAutoresizingMaskIntoConstraints = false
         self.addSubview(precise)
+
+        let halo = UIView()
+        halo.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.18)
+        halo.layer.cornerRadius = 17
+        halo.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(halo)
 
         let dot = UIView()
         dot.backgroundColor = .systemBlue
         dot.layer.cornerRadius = 8
         dot.layer.borderWidth = 3
         dot.layer.borderColor = UIColor.white.cgColor
+        dot.layer.shadowColor = UIColor.black.cgColor
+        dot.layer.shadowOpacity = 0.25
+        dot.layer.shadowRadius = 3
+        dot.layer.shadowOffset = CGSize(width: 0, height: 1)
         dot.translatesAutoresizingMaskIntoConstraints = false
         self.addSubview(dot)
 
@@ -652,8 +658,12 @@ private final class OnboardingMapView: UIView
         NSLayoutConstraint.activate([
             precise.topAnchor.constraint(equalTo: self.topAnchor, constant: 8),
             precise.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -8),
-            dot.centerXAnchor.constraint(equalTo: self.centerXAnchor, constant: 18),
-            dot.centerYAnchor.constraint(equalTo: self.centerYAnchor, constant: 8),
+            halo.centerXAnchor.constraint(equalTo: self.centerXAnchor, constant: 18),
+            halo.centerYAnchor.constraint(equalTo: self.centerYAnchor, constant: 8),
+            halo.widthAnchor.constraint(equalToConstant: 34),
+            halo.heightAnchor.constraint(equalToConstant: 34),
+            dot.centerXAnchor.constraint(equalTo: halo.centerXAnchor),
+            dot.centerYAnchor.constraint(equalTo: halo.centerYAnchor),
             dot.widthAnchor.constraint(equalToConstant: 16),
             dot.heightAnchor.constraint(equalToConstant: 16),
             pin.centerXAnchor.constraint(equalTo: self.centerXAnchor, constant: -34),
@@ -665,18 +675,94 @@ private final class OnboardingMapView: UIView
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func layoutSubviews()
+    override func draw(_ rect: CGRect)
     {
-        super.layoutSubviews()
-        let path = UIBezierPath()
-        path.move(to: CGPoint(x: -10, y: bounds.height * 0.75))
-        path.addLine(to: CGPoint(x: bounds.width + 10, y: bounds.height * 0.25))
-        path.move(to: CGPoint(x: bounds.width * 0.3, y: -10))
-        path.addLine(to: CGPoint(x: bounds.width * 0.55, y: bounds.height + 10))
-        path.move(to: CGPoint(x: -10, y: bounds.height * 0.3))
-        path.addLine(to: CGPoint(x: bounds.width + 10, y: bounds.height * 0.85))
-        self.roadLayer.path = path.cgPath
-        self.roadLayer.frame = self.bounds
+        guard let ctx = UIGraphicsGetCurrentContext() else { return }
+        let w = bounds.width, h = bounds.height
+        // Land base, like Apple Maps' warm beige.
+        UIColor.onboardingHex(0xEDEBE2).setFill()
+        ctx.fill(bounds)
+
+        ctx.saveGState()
+        // Tilt the whole street grid like the reference map.
+        ctx.translateBy(x: w / 2, y: h / 2)
+        ctx.rotate(by: -0.30)
+        let span = max(w, h) * 1.6
+        let left = -span / 2, top = -span / 2
+
+        // City blocks between streets, in soft beige/grey tones.
+        let blockColors: [UInt32] = [0xE7E2D2, 0xEFEAD9, 0xE2DED0, 0xF2EEE0, 0xE9E4D4, 0xDFDBCC]
+        let cols: [CGFloat] = [0, 0.16, 0.34, 0.50, 0.68, 0.84, 1.0]
+        let rows: [CGFloat] = [0, 0.22, 0.44, 0.64, 0.84, 1.0]
+        var seed = 0
+        for r in 0..<(rows.count - 1) {
+            for c in 0..<(cols.count - 1) {
+                seed += 1
+                let bx = left + cols[c] * span + 5
+                let by = top + rows[r] * span + 5
+                let bw = (cols[c + 1] - cols[c]) * span - 10
+                let bh = (rows[r + 1] - rows[r]) * span - 10
+                // One green park block, lower middle.
+                if r == 3 && c == 2 {
+                    UIColor.onboardingHex(0xB9E29A).setFill()
+                    UIBezierPath(roundedRect: CGRect(x: bx, y: by, width: bw, height: bh), cornerRadius: 8).fill()
+                    UIColor.onboardingHex(0x9BD47E).setFill()
+                    for (tx, ty, tr) in [(0.25, 0.3, 0.10), (0.6, 0.55, 0.13), (0.38, 0.78, 0.09), (0.8, 0.25, 0.08)] {
+                        UIBezierPath(ovalIn: CGRect(x: bx + bw * tx - bw * tr / 2, y: by + bh * ty - bw * tr / 2,
+                                                    width: bw * tr, height: bw * tr)).fill()
+                    }
+                    continue
+                }
+                UIColor.onboardingHex(blockColors[seed % blockColors.count]).setFill()
+                UIBezierPath(roundedRect: CGRect(x: bx, y: by, width: bw, height: bh), cornerRadius: 3).fill()
+                // Small building footprints inside the block.
+                UIColor.onboardingHex(0xD8D2BE).setFill()
+                let bw2 = bw * 0.34, bh2 = bh * 0.30
+                UIBezierPath(rect: CGRect(x: bx + bw * 0.10, y: by + bh * 0.12, width: bw2, height: bh2)).fill()
+                UIBezierPath(rect: CGRect(x: bx + bw * 0.55, y: by + bh * 0.52, width: bw2 * 0.8, height: bh2)).fill()
+                UIColor.onboardingHex(0xCFC9B4).setFill()
+                UIBezierPath(rect: CGRect(x: bx + bw * 0.58, y: by + bh * 0.10, width: bw2 * 0.7, height: bh2 * 0.8)).fill()
+            }
+        }
+
+        // Streets: grey casing first, then white surface, varied widths.
+        func street(from: CGPoint, to: CGPoint, width: CGFloat, main: Bool = false)
+        {
+            for (color, extra) in [(UIColor.onboardingHex(0xC9C4B2), CGFloat(2.5)), (UIColor.white, CGFloat(0))] {
+                let path = UIBezierPath()
+                path.move(to: from)
+                path.addLine(to: to)
+                path.lineWidth = width + extra
+                path.lineCapStyle = .round
+                color.setStroke()
+                path.stroke()
+            }
+            if main {
+                // Faint centre dashes on the main avenue.
+                let path = UIBezierPath()
+                path.move(to: from)
+                path.addLine(to: to)
+                path.lineWidth = 1.2
+                path.setLineDash([7, 7], count: 2, phase: 0)
+                UIColor.onboardingHex(0xD8D2BE).setStroke()
+                path.stroke()
+            }
+        }
+        for c in cols {
+            let x = left + c * span
+            street(from: CGPoint(x: x, y: top), to: CGPoint(x: x, y: top + span),
+                   width: c == 0.50 ? 13 : 8, main: c == 0.50)
+        }
+        for r in rows {
+            let y = top + r * span
+            street(from: CGPoint(x: left, y: y), to: CGPoint(x: left + span, y: y),
+                   width: r == 0.44 ? 12 : 8, main: r == 0.44)
+        }
+        // One diagonal avenue cutting across, like the reference.
+        street(from: CGPoint(x: left, y: top + span * 0.95),
+               to: CGPoint(x: left + span, y: top + span * 0.18), width: 11, main: true)
+
+        ctx.restoreGState()
     }
 }
 
