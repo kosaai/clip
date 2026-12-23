@@ -679,7 +679,6 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
     private var step: ClipOnboardingStep = .notifications
     private var isWorking = false
     private var awaitingWhenInUse = false
-    private var awaitingAlways = false
     private let locationManager = CLLocationManager()
 
     private let phoneView = OnboardingPhoneView()
@@ -915,9 +914,12 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
             ApplicationMonitor.shared.locationManager.start()
             self.advance()
         case .authorizedWhenInUse:
-            self.awaitingAlways = true
-            self.locationManager.requestAlwaysAuthorization()
-            self.scheduleLocationFallback()
+            // Ask for "Always" through the shared location manager, but do
+            // not hold the user on this step waiting for that second prompt:
+            // it can appear over the next step, and LocationManager starts
+            // background updates itself once "Always" is granted.
+            ApplicationMonitor.shared.locationManager.start()
+            self.advance()
         case .notDetermined:
             self.awaitingWhenInUse = true
             self.locationManager.requestWhenInUseAuthorization()
@@ -928,40 +930,19 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         }
     }
 
-    private func scheduleLocationFallback()
-    {
-        // Keeping "While Using" may not change the status, so do not leave
-        // the user stuck on this step if no delegate callback arrives.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
-            guard let self, self.awaitingAlways, self.step == .location else { return }
-            self.awaitingAlways = false
-            self.advance()
-        }
-    }
-
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager)
     {
         let status = manager.authorizationStatus
-        if self.awaitingWhenInUse {
-            guard status != .notDetermined else { return }
-            self.awaitingWhenInUse = false
-            if status == .authorizedWhenInUse {
-                self.awaitingAlways = true
-                manager.requestAlwaysAuthorization()
-                self.scheduleLocationFallback()
-            } else {
-                if status == .authorizedAlways {
-                    ApplicationMonitor.shared.locationManager.start()
-                }
-                self.advance()
-            }
-        } else if self.awaitingAlways, status != .notDetermined {
-            self.awaitingAlways = false
-            if status == .authorizedAlways {
-                ApplicationMonitor.shared.locationManager.start()
-            }
-            self.advance()
+        guard self.awaitingWhenInUse, status != .notDetermined else { return }
+        self.awaitingWhenInUse = false
+        // First answer received: move on immediately. If only "While Using"
+        // was granted, start() requests "Always" without blocking this
+        // transition (previously we waited for that second prompt, or a
+        // full 8-second fallback when no callback arrived).
+        if status == .authorizedWhenInUse || status == .authorizedAlways {
+            ApplicationMonitor.shared.locationManager.start()
         }
+        self.advance()
     }
 
     private var shortcutImportURL: URL? {
