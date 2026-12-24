@@ -192,6 +192,8 @@ private extension PasteboardMonitor
                 // Keep the English phrase: existing Shortcuts automations
                 // filter the notification title for "Clipboard Changed".
                 content.title = "تم تغيير الحافظة · Clipboard Changed"
+                content.interruptionLevel = .active
+                content.relevanceScore = 1
                 content.body = NSLocalizedString("يُحفظ عبر الاختصارات، أو وسّع الإشعار للحفظ يدويًا.", comment: "")
 
                 if let location = ApplicationMonitor.shared.locationManager.location

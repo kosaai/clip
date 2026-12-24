@@ -83,7 +83,7 @@ class LocationManager: NSObject, ObservableObject
         self.locationManager.allowsBackgroundLocationUpdates = true
         self.locationManager.activityType = .other
 
-        self.locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        self.locationManager.desiredAccuracy = kCLLocationAccuracyBest
         
         super.init()
         
@@ -98,6 +98,12 @@ class LocationManager: NSObject, ObservableObject
             // Idempotent, and restarts updates iOS may have stopped
             // while the app was suspended. Returning early on a previous
             // success used to leave the app without keep-alive updates.
+            if self.locationManager.accuracyAuthorization == .reducedAccuracy {
+                // Reduced accuracy delivers updates so rarely that iOS
+                // suspends the app between them and copy notifications
+                // arrive minutes late.
+                self.locationManager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "ClipboardMonitoring")
+            }
             self.locationManager.startUpdatingLocation()
         case .notDetermined, .authorizedWhenInUse:
             switch self.status

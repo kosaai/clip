@@ -48,7 +48,12 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>يحتاج Keep إلى السماح بالوصول إلى الموقع دائمًا لإضافة موقعك إلى المقاطع المحفوظة تلقائيًا. لا تغادر بيانات موقعك هذا الجهاز.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>
-	<true/>
+	<false/>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>ClipboardMonitoring</key>
+		<string>يحتاج Keep إلى الموقع الدقيق حتى يبقى يعمل في الخلفية وينتبه للنسخ فورًا.</string>
+	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>يحتاج Keep إلى إذن الموقع لإضافة موقعك إلى المقاطع المحفوظة تلقائيًا. لا تغادر بيانات موقعك هذا الجهاز.</string>
 	<key>UIApplicationSceneManifest</key>
