@@ -222,10 +222,13 @@ private extension PasteboardMonitor
 {
     func didChangePasteboard()
     {
-        self.notificationGeneration += 1
+        // A clipping was just saved (directly, via the keyboard, or via
+        // Shortcuts). Only refresh the database here: removing the
+        // "ClipboardChanged" notification at this point deletes it
+        // before the user sees it and before the Shortcuts automation
+        // that listens for it can run, because the direct background
+        // save now happens immediately after the copy. The next copy
+        // replaces the delivered notification (same identifier).
         DatabaseManager.shared.refresh()
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["ClipboardChanged"])
-        center.removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
     }
 }
