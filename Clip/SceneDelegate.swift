@@ -10,6 +10,7 @@ import UIKit
 import SwiftUI
 import AppIntents
 import CoreLocation
+import MapKit
 import UserNotifications
 import ClipKit
 
@@ -271,7 +272,7 @@ private final class OnboardingPhoneView: UIView
             island.heightAnchor.constraint(equalToConstant: 22),
             self.cardContainer.leadingAnchor.constraint(equalTo: self.screenView.leadingAnchor, constant: 14),
             self.cardContainer.trailingAnchor.constraint(equalTo: self.screenView.trailingAnchor, constant: -14),
-            self.cardContainer.centerYAnchor.constraint(equalTo: self.screenView.centerYAnchor, constant: 18)
+            self.cardContainer.centerYAnchor.constraint(equalTo: self.screenView.centerYAnchor, constant: 4)
         ])
     }
 
@@ -308,7 +309,7 @@ private final class OnboardingPhoneView: UIView
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = alignment
         paragraph.baseWritingDirection = .rightToLeft
-        paragraph.lineHeightMultiple = 1.45
+        paragraph.lineHeightMultiple = 1.32
         paragraph.lineBreakMode = .byWordWrapping
         label.attributedText = NSAttributedString(string: text, attributes: [
             .font: UIFont.systemFont(ofSize: size, weight: weight),
@@ -325,7 +326,7 @@ private final class OnboardingPhoneView: UIView
 
     private func pill(_ text: String) -> UILabel
     {
-        let label = self.label(text, size: 13.5, weight: .semibold, alignment: .center)
+        let label = self.label(text, size: 13, weight: .semibold, alignment: .center)
         label.numberOfLines = 1
         label.backgroundColor = UIColor.white.withAlphaComponent(0.45)
         label.layer.cornerRadius = 18
@@ -333,7 +334,7 @@ private final class OnboardingPhoneView: UIView
         label.clipsToBounds = true
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.75
-        label.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        label.heightAnchor.constraint(equalToConstant: 34).isActive = true
         return label
     }
 
@@ -352,10 +353,10 @@ private final class OnboardingPhoneView: UIView
         stack.translatesAutoresizingMaskIntoConstraints = false
         blur.contentView.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: blur.contentView.topAnchor, constant: 18),
-            stack.leadingAnchor.constraint(equalTo: blur.contentView.leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(equalTo: blur.contentView.trailingAnchor, constant: -18),
-            stack.bottomAnchor.constraint(equalTo: blur.contentView.bottomAnchor, constant: -18)
+            stack.topAnchor.constraint(equalTo: blur.contentView.topAnchor, constant: 14),
+            stack.leadingAnchor.constraint(equalTo: blur.contentView.leadingAnchor, constant: 14),
+            stack.trailingAnchor.constraint(equalTo: blur.contentView.trailingAnchor, constant: -14),
+            stack.bottomAnchor.constraint(equalTo: blur.contentView.bottomAnchor, constant: -14)
         ])
         return blur
     }
@@ -414,27 +415,18 @@ private final class OnboardingPhoneView: UIView
 
     private func makeLocationCard() -> UIView
     {
-        let icon = OnboardingLocationIconView()
-        icon.widthAnchor.constraint(equalToConstant: 46).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 46).isActive = true
-        let iconRow = UIStackView(arrangedSubviews: [icon, UIView()])
-        iconRow.axis = .horizontal
-        iconRow.semanticContentAttribute = .forceLeftToRight
-
         let map = OnboardingMapView()
-        map.heightAnchor.constraint(equalToConstant: 70).isActive = true
+        map.heightAnchor.constraint(equalToConstant: 88).isActive = true
 
         let stack = UIStackView(arrangedSubviews: [
-            iconRow,
-            self.label("السماح لـ\u{2066}Keep\u{2069} باستخدام موقعك؟", size: 14.5, weight: .bold),
-            self.label("يحتاج \u{2066}Keep\u{2069} إلى إذن الموقع ليعمل في الخلفية. بيانات موقعك لا تغادر هذا الجهاز أبدًا.", size: 11.5, weight: .regular, color: .onboardingHex(0x4A4A52)),
+            self.label("السماح لـ\u{2066}Keep\u{2069} باستخدام موقعك؟", size: 14.5, weight: .bold, alignment: .center),
             map,
             self.pill("السماح مرة واحدة"),
             self.pill("السماح أثناء الاستخدام"),
             self.pill("عدم السماح")
         ])
         stack.axis = .vertical
-        stack.spacing = 9
+        stack.spacing = 7
         return self.glassCard(stack: stack)
     }
 
@@ -474,11 +466,11 @@ private final class OnboardingPhoneView: UIView
         topRow.semanticContentAttribute = .forceLeftToRight
 
         let title = UILabel()
-        title.text = "Use Keep"
+        title.text = "استخدم \u{2066}Keep\u{2069}"
         title.font = .systemFont(ofSize: 24, weight: .bold)
         title.textColor = .white
-        title.textAlignment = .left
-        title.semanticContentAttribute = .forceLeftToRight
+        title.textAlignment = .right
+        title.semanticContentAttribute = .forceRightToLeft
         let stack = UIStackView(arrangedSubviews: [topRow, title])
         stack.axis = .vertical
         stack.spacing = 18
@@ -499,123 +491,44 @@ private final class OnboardingPhoneView: UIView
     }
 }
 
-/// Colourful map icon drawn in code, like the reference permission card:
-/// a rounded square of simplified map (green park, yellow and white roads,
-/// blue route) with a blue navigation arrow in a white-ringed circle.
-private final class OnboardingLocationIconView: UIView
-{
-    override init(frame: CGRect)
-    {
-        super.init(frame: frame)
-        self.backgroundColor = .clear
-        self.isOpaque = false
-        self.setContentHuggingPriority(.required, for: .horizontal)
-        self.setContentCompressionResistancePriority(.required, for: .horizontal)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override func draw(_ rect: CGRect)
-    {
-        let w = rect.width
-        let h = rect.height
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * w, y: y * h) }
-
-        // Rounded-square tile, clipped so the map stays inside it.
-        let tile = UIBezierPath(roundedRect: rect, cornerRadius: w * 0.24)
-        tile.addClip()
-
-        // Pale map base.
-        UIColor.onboardingHex(0xF2EFE3).setFill()
-        UIRectFill(rect)
-
-        // Green park areas (top right and bottom left).
-        UIColor.onboardingHex(0x63D95E).setFill()
-        let parkTop = UIBezierPath()
-        parkTop.move(to: p(0.58, 0))
-        parkTop.addLine(to: p(1, 0))
-        parkTop.addLine(to: p(1, 0.52))
-        parkTop.addCurve(to: p(0.66, 0.34), controlPoint1: p(0.86, 0.42), controlPoint2: p(0.74, 0.30))
-        parkTop.addCurve(to: p(0.58, 0), controlPoint1: p(0.58, 0.22), controlPoint2: p(0.58, 0.10))
-        parkTop.close()
-        parkTop.fill()
-
-        UIColor.onboardingHex(0x8FE388).setFill()
-        let parkBottom = UIBezierPath()
-        parkBottom.move(to: p(0, 0.62))
-        parkBottom.addCurve(to: p(0.30, 1), controlPoint1: p(0.16, 0.74), controlPoint2: p(0.22, 0.88))
-        parkBottom.addLine(to: p(0, 1))
-        parkBottom.close()
-        parkBottom.fill()
-
-        // Pink city block, bottom left corner.
-        UIColor.onboardingHex(0xFF9EC7).setFill()
-        let block = UIBezierPath()
-        block.move(to: p(0, 0.78))
-        block.addLine(to: p(0.20, 0.86))
-        block.addLine(to: p(0.14, 1))
-        block.addLine(to: p(0, 1))
-        block.close()
-        block.fill()
-
-        // Roads: wide white diagonal, yellow road, thin white streets.
-        func road(from: CGPoint, to: CGPoint, width: CGFloat, color: UIColor)
-        {
-            let path = UIBezierPath()
-            path.move(to: from)
-            path.addLine(to: to)
-            path.lineWidth = width
-            path.lineCapStyle = .round
-            color.setStroke()
-            path.stroke()
-        }
-        road(from: p(-0.05, 0.38), to: p(1.05, 0.92), width: w * 0.20, color: .white)
-        road(from: p(0.30, 1.05), to: p(1.02, 0.30), width: w * 0.13, color: UIColor.onboardingHex(0xFFC933))
-        road(from: p(-0.05, 0.16), to: p(0.62, -0.05), width: w * 0.07, color: .white)
-        road(from: p(0.08, 1.05), to: p(0.34, 0.30), width: w * 0.06, color: .white)
-
-        // Blue route running down from the top.
-        let route = UIBezierPath()
-        route.move(to: p(0.40, -0.02))
-        route.addCurve(to: p(0.40, 0.46), controlPoint1: p(0.40, 0.16), controlPoint2: p(0.42, 0.30))
-        route.lineWidth = w * 0.15
-        route.lineCapStyle = .round
-        UIColor.onboardingHex(0x1E9BFF).setStroke()
-        route.stroke()
-
-        // Navigation arrow: blue circle, white ring, white arrow.
-        let center = p(0.40, 0.58)
-        let radius = w * 0.27
-        let circle = UIBezierPath(arcCenter: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
-        UIColor.onboardingHex(0x0A84FF).setFill()
-        circle.fill()
-        circle.lineWidth = w * 0.055
-        UIColor.white.setStroke()
-        circle.stroke()
-
-        let arrow = UIBezierPath()
-        arrow.move(to: CGPoint(x: center.x, y: center.y - radius * 0.62))
-        arrow.addLine(to: CGPoint(x: center.x + radius * 0.48, y: center.y + radius * 0.52))
-        arrow.addLine(to: CGPoint(x: center.x, y: center.y + radius * 0.24))
-        arrow.addLine(to: CGPoint(x: center.x - radius * 0.48, y: center.y + radius * 0.52))
-        arrow.close()
-        UIColor.white.setFill()
-        arrow.fill()
-    }
-}
-
-/// Programmatic map illustration for the location card, drawn like a real
-/// iPhone map: tilted street grid, city blocks, a park and a blue dot.
+/// Real Apple map (MapKit) for the location card, not a drawing.
+/// Interaction is off so it reads as part of the permission card; when
+/// location is already authorised it centres on the user, otherwise on
+/// a neutral city view. The Apple Maps attribution stays visible.
 private final class OnboardingMapView: UIView
 {
     override init(frame: CGRect)
     {
         super.init(frame: frame)
-        self.backgroundColor = .onboardingHex(0xEDEBE2)
         self.layer.cornerRadius = 16
         self.layer.cornerCurve = .continuous
         self.clipsToBounds = true
-        self.contentMode = .redraw
+
+        let mapView = MKMapView()
+        mapView.mapType = .standard
+        mapView.isUserInteractionEnabled = false
+        mapView.showsCompass = false
+        mapView.showsScale = false
+        mapView.pointOfInterestFilter = .excludingAll
+        mapView.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(mapView)
+
+        let status = CLLocationManager().authorizationStatus
+        if (status == .authorizedWhenInUse || status == .authorizedAlways),
+           let location = ApplicationMonitor.shared.locationManager.location {
+            mapView.showsUserLocation = true
+            mapView.setRegion(MKCoordinateRegion(center: location.coordinate,
+                                                 latitudinalMeters: 900,
+                                                 longitudinalMeters: 900), animated: false)
+        } else {
+            let center = CLLocationCoordinate2D(latitude: 52.5200, longitude: 13.4050)
+            mapView.setRegion(MKCoordinateRegion(center: center,
+                                                 latitudinalMeters: 1400,
+                                                 longitudinalMeters: 1400), animated: false)
+            let pin = MKPointAnnotation()
+            pin.coordinate = center
+            mapView.addAnnotation(pin)
+        }
 
         let precise = UILabel()
         precise.text = "  الموقع الدقيق: مفعّل  "
@@ -624,141 +537,21 @@ private final class OnboardingMapView: UIView
         precise.backgroundColor = UIColor.white.withAlphaComponent(0.92)
         precise.layer.cornerRadius = 9
         precise.clipsToBounds = true
+        precise.semanticContentAttribute = .forceRightToLeft
         precise.translatesAutoresizingMaskIntoConstraints = false
         self.addSubview(precise)
 
-        let halo = UIView()
-        halo.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.18)
-        halo.layer.cornerRadius = 17
-        halo.translatesAutoresizingMaskIntoConstraints = false
-        self.addSubview(halo)
-
-        let dot = UIView()
-        dot.backgroundColor = .systemBlue
-        dot.layer.cornerRadius = 8
-        dot.layer.borderWidth = 3
-        dot.layer.borderColor = UIColor.white.cgColor
-        dot.layer.shadowColor = UIColor.black.cgColor
-        dot.layer.shadowOpacity = 0.25
-        dot.layer.shadowRadius = 3
-        dot.layer.shadowOffset = CGSize(width: 0, height: 1)
-        dot.translatesAutoresizingMaskIntoConstraints = false
-        self.addSubview(dot)
-
-        let pin = UIImageView(image: UIImage(systemName: "mappin.circle.fill"))
-        pin.tintColor = .clipPrimaryStrong
-        pin.translatesAutoresizingMaskIntoConstraints = false
-        self.addSubview(pin)
-
         NSLayoutConstraint.activate([
+            mapView.topAnchor.constraint(equalTo: self.topAnchor),
+            mapView.leadingAnchor.constraint(equalTo: self.leadingAnchor),
+            mapView.trailingAnchor.constraint(equalTo: self.trailingAnchor),
+            mapView.bottomAnchor.constraint(equalTo: self.bottomAnchor),
             precise.topAnchor.constraint(equalTo: self.topAnchor, constant: 8),
-            precise.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -8),
-            halo.centerXAnchor.constraint(equalTo: self.centerXAnchor, constant: 18),
-            halo.centerYAnchor.constraint(equalTo: self.centerYAnchor, constant: 8),
-            halo.widthAnchor.constraint(equalToConstant: 34),
-            halo.heightAnchor.constraint(equalToConstant: 34),
-            dot.centerXAnchor.constraint(equalTo: halo.centerXAnchor),
-            dot.centerYAnchor.constraint(equalTo: halo.centerYAnchor),
-            dot.widthAnchor.constraint(equalToConstant: 16),
-            dot.heightAnchor.constraint(equalToConstant: 16),
-            pin.centerXAnchor.constraint(equalTo: self.centerXAnchor, constant: -34),
-            pin.centerYAnchor.constraint(equalTo: self.centerYAnchor, constant: 18),
-            pin.widthAnchor.constraint(equalToConstant: 22),
-            pin.heightAnchor.constraint(equalToConstant: 22)
+            precise.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -8)
         ])
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override func draw(_ rect: CGRect)
-    {
-        guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        let w = bounds.width, h = bounds.height
-        // Land base, like Apple Maps' warm beige.
-        UIColor.onboardingHex(0xEDEBE2).setFill()
-        ctx.fill(bounds)
-
-        ctx.saveGState()
-        // Tilt the whole street grid like the reference map.
-        ctx.translateBy(x: w / 2, y: h / 2)
-        ctx.rotate(by: -0.30)
-        let span = max(w, h) * 1.6
-        let left = -span / 2, top = -span / 2
-
-        // City blocks between streets, in soft beige/grey tones.
-        let blockColors: [UInt32] = [0xE7E2D2, 0xEFEAD9, 0xE2DED0, 0xF2EEE0, 0xE9E4D4, 0xDFDBCC]
-        let cols: [CGFloat] = [0, 0.16, 0.34, 0.50, 0.68, 0.84, 1.0]
-        let rows: [CGFloat] = [0, 0.22, 0.44, 0.64, 0.84, 1.0]
-        var seed = 0
-        for r in 0..<(rows.count - 1) {
-            for c in 0..<(cols.count - 1) {
-                seed += 1
-                let bx = left + cols[c] * span + 5
-                let by = top + rows[r] * span + 5
-                let bw = (cols[c + 1] - cols[c]) * span - 10
-                let bh = (rows[r + 1] - rows[r]) * span - 10
-                // One green park block, lower middle.
-                if r == 3 && c == 2 {
-                    UIColor.onboardingHex(0xB9E29A).setFill()
-                    UIBezierPath(roundedRect: CGRect(x: bx, y: by, width: bw, height: bh), cornerRadius: 8).fill()
-                    UIColor.onboardingHex(0x9BD47E).setFill()
-                    for (tx, ty, tr) in [(0.25, 0.3, 0.10), (0.6, 0.55, 0.13), (0.38, 0.78, 0.09), (0.8, 0.25, 0.08)] {
-                        UIBezierPath(ovalIn: CGRect(x: bx + bw * tx - bw * tr / 2, y: by + bh * ty - bw * tr / 2,
-                                                    width: bw * tr, height: bw * tr)).fill()
-                    }
-                    continue
-                }
-                UIColor.onboardingHex(blockColors[seed % blockColors.count]).setFill()
-                UIBezierPath(roundedRect: CGRect(x: bx, y: by, width: bw, height: bh), cornerRadius: 3).fill()
-                // Small building footprints inside the block.
-                UIColor.onboardingHex(0xD8D2BE).setFill()
-                let bw2 = bw * 0.34, bh2 = bh * 0.30
-                UIBezierPath(rect: CGRect(x: bx + bw * 0.10, y: by + bh * 0.12, width: bw2, height: bh2)).fill()
-                UIBezierPath(rect: CGRect(x: bx + bw * 0.55, y: by + bh * 0.52, width: bw2 * 0.8, height: bh2)).fill()
-                UIColor.onboardingHex(0xCFC9B4).setFill()
-                UIBezierPath(rect: CGRect(x: bx + bw * 0.58, y: by + bh * 0.10, width: bw2 * 0.7, height: bh2 * 0.8)).fill()
-            }
-        }
-
-        // Streets: grey casing first, then white surface, varied widths.
-        func street(from: CGPoint, to: CGPoint, width: CGFloat, main: Bool = false)
-        {
-            for (color, extra) in [(UIColor.onboardingHex(0xC9C4B2), CGFloat(2.5)), (UIColor.white, CGFloat(0))] {
-                let path = UIBezierPath()
-                path.move(to: from)
-                path.addLine(to: to)
-                path.lineWidth = width + extra
-                path.lineCapStyle = .round
-                color.setStroke()
-                path.stroke()
-            }
-            if main {
-                // Faint centre dashes on the main avenue.
-                let path = UIBezierPath()
-                path.move(to: from)
-                path.addLine(to: to)
-                path.lineWidth = 1.2
-                path.setLineDash([7, 7], count: 2, phase: 0)
-                UIColor.onboardingHex(0xD8D2BE).setStroke()
-                path.stroke()
-            }
-        }
-        for c in cols {
-            let x = left + c * span
-            street(from: CGPoint(x: x, y: top), to: CGPoint(x: x, y: top + span),
-                   width: c == 0.50 ? 13 : 8, main: c == 0.50)
-        }
-        for r in rows {
-            let y = top + r * span
-            street(from: CGPoint(x: left, y: y), to: CGPoint(x: left + span, y: y),
-                   width: r == 0.44 ? 12 : 8, main: r == 0.44)
-        }
-        // One diagonal avenue cutting across, like the reference.
-        street(from: CGPoint(x: left, y: top + span * 0.95),
-               to: CGPoint(x: left + span, y: top + span * 0.18), width: 11, main: true)
-
-        ctx.restoreGState()
-    }
 }
 
 final class ClipOnboardingViewController: UIViewController, CLLocationManagerDelegate
@@ -772,6 +565,7 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
 
     private let phoneView = OnboardingPhoneView()
     private let badgeLabel = UILabel()
+    private let badgeRow = UIStackView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let primaryButton = UIButton(type: .system)
@@ -849,12 +643,14 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         self.subtitleLabel.numberOfLines = 0
         self.subtitleLabel.adjustsFontForContentSizeCategory = true
 
-        let badgeRow = UIStackView(arrangedSubviews: [UIView(), self.badgeLabel, UIView()])
-        badgeRow.axis = .horizontal
+        self.badgeRow.addArrangedSubview(UIView())
+        self.badgeRow.addArrangedSubview(self.badgeLabel)
+        self.badgeRow.addArrangedSubview(UIView())
+        self.badgeRow.axis = .horizontal
 
         self.contentStack.axis = .vertical
         self.contentStack.alignment = .fill
-        self.contentStack.spacing = 12
+        self.contentStack.spacing = 10
         self.contentStack.semanticContentAttribute = .forceLeftToRight
         let phoneContainer = UIView()
         self.phoneView.translatesAutoresizingMaskIntoConstraints = false
@@ -864,19 +660,14 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
             self.phoneView.bottomAnchor.constraint(equalTo: phoneContainer.bottomAnchor),
             self.phoneView.centerXAnchor.constraint(equalTo: phoneContainer.centerXAnchor)
         ])
-        [phoneContainer, badgeRow, self.titleLabel, self.subtitleLabel].forEach {
+        [phoneContainer, self.badgeRow, self.titleLabel, self.subtitleLabel].forEach {
             self.contentStack.addArrangedSubview($0)
         }
         self.contentStack.setCustomSpacing(8, after: phoneContainer)
-        self.contentStack.setCustomSpacing(12, after: badgeRow)
+        self.contentStack.setCustomSpacing(10, after: self.badgeRow)
         self.contentStack.translatesAutoresizingMaskIntoConstraints = false
 
-        let scrollView = UIScrollView()
-        scrollView.showsVerticalScrollIndicator = false
-        scrollView.semanticContentAttribute = .forceLeftToRight
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        sheet.addSubview(scrollView)
-        scrollView.addSubview(self.contentStack)
+        sheet.addSubview(self.contentStack)
 
         self.configure(button: self.primaryButton, background: .onboardingMagenta, foreground: .white, border: nil)
         self.primaryButton.addTarget(self, action: #selector(self.primaryTapped), for: .touchUpInside)
@@ -891,35 +682,36 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         buttons.translatesAutoresizingMaskIntoConstraints = false
         sheet.addSubview(buttons)
 
+        // Preferred phone width; on shorter screens the height cap above
+        // wins so the title and full subtitle stay on screen.
+        let phoneWidth = self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.62)
+        phoneWidth.priority = UILayoutPriority(750)
+        phoneWidth.isActive = true
+
         NSLayoutConstraint.activate([
             backdrop.topAnchor.constraint(equalTo: self.view.topAnchor),
             backdrop.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
             backdrop.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
             backdrop.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
 
-            sheet.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 34),
+            sheet.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 22),
             sheet.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
             sheet.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
             sheet.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
 
-            closeButton.topAnchor.constraint(equalTo: sheet.topAnchor, constant: 18),
-            closeButton.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -22),
-            closeButton.widthAnchor.constraint(equalToConstant: 48),
-            closeButton.heightAnchor.constraint(equalToConstant: 48),
+            closeButton.topAnchor.constraint(equalTo: sheet.topAnchor, constant: 14),
+            closeButton.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -20),
+            closeButton.widthAnchor.constraint(equalToConstant: 44),
+            closeButton.heightAnchor.constraint(equalToConstant: 44),
 
-            scrollView.topAnchor.constraint(equalTo: closeButton.bottomAnchor, constant: 8),
-            scrollView.leadingAnchor.constraint(equalTo: sheet.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: sheet.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: buttons.topAnchor, constant: -16),
+            self.contentStack.topAnchor.constraint(equalTo: closeButton.bottomAnchor, constant: 2),
+            self.contentStack.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 26),
+            self.contentStack.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -26),
+            self.contentStack.bottomAnchor.constraint(lessThanOrEqualTo: buttons.topAnchor, constant: -12),
 
-            self.contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 6),
-            self.contentStack.leadingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.leadingAnchor, constant: 26),
-            self.contentStack.trailingAnchor.constraint(equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -26),
-            self.contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -8),
-
-            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 236),
-            self.phoneView.widthAnchor.constraint(equalTo: self.contentStack.widthAnchor, multiplier: 0.66),
-            self.phoneView.heightAnchor.constraint(equalTo: self.phoneView.widthAnchor, multiplier: 2.02),
+            self.phoneView.widthAnchor.constraint(lessThanOrEqualToConstant: 216),
+            self.phoneView.heightAnchor.constraint(equalTo: self.phoneView.widthAnchor, multiplier: 1.62),
+            self.phoneView.heightAnchor.constraint(lessThanOrEqualTo: self.view.heightAnchor, multiplier: 0.42),
 
             buttons.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 24),
             buttons.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -24),
@@ -953,7 +745,7 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.baseWritingDirection = .rightToLeft
-        paragraph.lineHeightMultiple = 1.45
+        paragraph.lineHeightMultiple = 1.38
         paragraph.lineBreakMode = .byWordWrapping
         return NSAttributedString(string: text, attributes: [
             .font: UIFont.systemFont(ofSize: size, weight: weight),
@@ -967,9 +759,9 @@ final class ClipOnboardingViewController: UIViewController, CLLocationManagerDel
         self.step = step
         let apply = {
             self.phoneView.configure(step: step)
-            self.badgeLabel.isHidden = step != .shortcut
-            self.titleLabel.attributedText = Self.arabicText(step.title, size: 27, weight: .bold, color: .onboardingInk)
-            self.subtitleLabel.attributedText = Self.arabicText(step.subtitle, size: 16, weight: .regular, color: .onboardingGray)
+            self.badgeRow.isHidden = step != .shortcut
+            self.titleLabel.attributedText = Self.arabicText(step.title, size: 25, weight: .bold, color: .onboardingInk)
+            self.subtitleLabel.attributedText = Self.arabicText(step.subtitle, size: 15.5, weight: .regular, color: .onboardingGray)
             self.primaryButton.setTitle(step.primaryButtonTitle, for: .normal)
             self.primaryButton.accessibilityLabel = step.primaryButtonTitle
             self.secondaryButton.isHidden = step != .shortcut
