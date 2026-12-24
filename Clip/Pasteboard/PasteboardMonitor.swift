@@ -148,28 +148,20 @@ private extension PasteboardMonitor
             self.notificationGeneration += 1
             let generation = self.notificationGeneration
 
-            // Try to save immediately. In the foreground this is the normal
-            // path and no notification is needed. In the background iOS may
-            // refuse the pasteboard read; only then fall back to the
-            // notification that triggers the Shortcuts automation (or can
-            // be expanded to save manually).
-            let location = ApplicationMonitor.shared.locationManager.location
-            DatabaseManager.shared.captureCurrentPasteboard(location: location, isBackgroundAttempt: isBackground) { result in
-                DispatchQueue.main.async {
-                    switch result
-                    {
-                    case .success, .failure(PasteboardError.duplicateItem):
-                        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
-                    case .failure(PasteboardError.captureUnavailable), .failure(PasteboardError.unsupportedItem):
-                        // Nothing readable to save, or a kind we do not
-                        // save: do not trigger the Shortcuts automation.
-                        break
-                    case .failure:
-                        guard isBackground, generation == self.notificationGeneration else { return }
-                        self.postClipboardChangedNotification(generation: generation)
-                    }
-                }
+            // In the background, always post the "Clipboard Changed"
+            // notification on every copy: it is what triggers the user's
+            // Shortcuts automation, and it is the visible confirmation
+            // that the copy was noticed. Posting it only when the direct
+            // save failed meant copies saved silently (or unreadable in
+            // the background) produced no notification at all.
+            if isBackground {
+                self.postClipboardChangedNotification(generation: generation)
             }
+
+            // Also try to save immediately; the Shortcut save that the
+            // notification triggers is deduplicated against this.
+            let location = ApplicationMonitor.shared.locationManager.location
+            DatabaseManager.shared.captureCurrentPasteboard(location: location, isBackgroundAttempt: isBackground) { _ in }
         }
     }
 
@@ -179,6 +171,18 @@ private extension PasteboardMonitor
         center.getNotificationSettings { settings in
             DispatchQueue.main.async {
                 guard generation == self.notificationGeneration else { return }
+                if settings.authorizationStatus == .notDetermined {
+                    // After a reinstall/re-sign the permission can be back
+                    // to not-determined; ask once instead of silently
+                    // dropping every copy notification.
+                    center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+                        guard granted else { return }
+                        DispatchQueue.main.async {
+                            self.postClipboardChangedNotification(generation: generation)
+                        }
+                    }
+                    return
+                }
                 guard settings.authorizationStatus == .authorized ||
                       settings.authorizationStatus == .provisional ||
                       settings.authorizationStatus == .ephemeral else { return }
