@@ -61,7 +61,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate
         self.applyAppearance()
         ApplicationMonitor.shared.willEnterForeground()
         ApplicationMonitor.shared.resumeMonitoring()
-        guard DatabaseManager.shared.isStarted else { return }
 
         DatabaseManager.shared.refresh()
         self.captureCurrentClipboard()

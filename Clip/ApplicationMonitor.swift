@@ -44,26 +44,29 @@ extension ApplicationMonitor
 {
     func start()
     {
-        guard !self.isMonitoring else { return }
+        let wasMonitoring = self.isMonitoring
         self.isMonitoring = true
-        
+
         self.cancelApplicationQuitNotification() // Cancel any notifications from a previous launch.
-        
+
+        // Location keep-alive must start even if the private pasteboard
+        // listening API is unavailable on this iOS version: without it
+        // iOS suspends the app in the background and no copy is noticed
+        // at all. Polling in PasteboardMonitor then does the noticing.
+        // On first launch the onboarding screen explains location access
+        // before the system prompt and starts this itself.
+        if ClipOnboarding.isCompleted {
+            self.locationManager.start()
+        }
+        if !wasMonitoring {
+            self.registerForNotifications()
+        }
+
         self.pasteboardMonitor.start() { (result) in
-            switch result
-            {
-            case .success:
-                // On first launch the onboarding screen explains location
-                // access before the system prompt and starts this itself.
-                if ClipOnboarding.isCompleted {
-                    self.locationManager.start()
-                }
-                self.registerForNotifications()
-                
-            case .failure(let error):
-                self.isMonitoring = false
-                NSLog("Clip: clipboard monitor unavailable: %@", error.localizedDescription)
-                self.sendNotification(title: NSLocalizedString("تعذّرت مراقبة الحافظة", comment: ""), message: error.localizedDescription)
+            if case .failure(let error) = result {
+                // Not fatal and not worth a notification every launch:
+                // polling plus foreground/keyboard capture still save.
+                NSLog("Clip: background clipboard listening unavailable: %@", error.localizedDescription)
             }
         }
     }
@@ -78,13 +81,7 @@ extension ApplicationMonitor
     func resumeMonitoring()
     {
         self.cancelApplicationQuitNotification()
-        guard self.isMonitoring else {
-            self.start()
-            return
-        }
-        if ClipOnboarding.isCompleted, self.locationManager.isAuthorizedAlways {
-            self.locationManager.start()
-        }
+        self.start()
     }
 
     func didEnterBackground()

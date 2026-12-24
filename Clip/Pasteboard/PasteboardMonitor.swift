@@ -32,6 +32,10 @@ class PasteboardMonitor
     private var ignoreUntil: TimeInterval = 0
     private var lastEvent: TimeInterval = -.infinity
     private var notificationGeneration = 0
+    private var didRegisterObservers = false
+    private var didStartPrivateListening = false
+    private var lastSeenChangeCount: Int?
+    private var pollTimer: Timer?
 
     fileprivate func ignoreNextChange()
     {
@@ -43,22 +47,46 @@ extension PasteboardMonitor
 {
     func start(completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
-        guard !self.isStarted else {
-            if self.supportsBackgroundMonitoring {
-                completionHandler(.success(()))
-            } else {
-                completionHandler(.failure(self.backgroundUnavailableError))
-            }
-            return
-        }
+        // Retry on every start: the private listening API can be missing
+        // on one launch and the observers must only be added once.
         self.isStarted = true
-                
+        if self.lastSeenChangeCount == nil {
+            self.lastSeenChangeCount = UIPasteboard.general.changeCount
+        }
+        self.startPolling()
+
         self.supportsBackgroundMonitoring = self.registerForNotifications()
         if self.supportsBackgroundMonitoring {
             completionHandler(.success(()))
         } else {
             completionHandler(.failure(self.backgroundUnavailableError))
         }
+    }
+
+    /// Fallback detection that does not depend on the private pasteboard
+    /// notification: while location updates keep the app alive in the
+    /// background, a changed changeCount means something was copied.
+    func pollForChanges()
+    {
+        DispatchQueue.main.async {
+            let count = UIPasteboard.general.changeCount
+            guard let lastSeen = self.lastSeenChangeCount else {
+                self.lastSeenChangeCount = count
+                return
+            }
+            guard count != lastSeen else { return }
+            self.pasteboardDidUpdate()
+        }
+    }
+
+    private func startPolling()
+    {
+        guard self.pollTimer == nil else { return }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            self?.pollForChanges()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.pollTimer = timer
     }
 }
 
@@ -70,33 +98,37 @@ private extension PasteboardMonitor
 
     func registerForNotifications() -> Bool
     {
-        let center = CFNotificationCenterGetDarwinNotifyCenter()
-        CFNotificationCenterAddObserver(center, nil, PasteboardMonitorDidChangePasteboard, CFNotificationName.didChangePasteboard.rawValue, nil, .deliverImmediately)
-        CFNotificationCenterAddObserver(center, nil, PasteboardMonitorIgnoreNextPasteboardChange, CFNotificationName.ignoreNextPasteboardChange.rawValue, nil, .deliverImmediately)
-        
-        NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: UIPasteboard.changedNotification, object: nil)
+        if !self.didRegisterObservers {
+            self.didRegisterObservers = true
+            let center = CFNotificationCenterGetDarwinNotifyCenter()
+            CFNotificationCenterAddObserver(center, nil, PasteboardMonitorDidChangePasteboard, CFNotificationName.didChangePasteboard.rawValue, nil, .deliverImmediately)
+            CFNotificationCenterAddObserver(center, nil, PasteboardMonitorIgnoreNextPasteboardChange, CFNotificationName.ignoreNextPasteboardChange.rawValue, nil, .deliverImmediately)
+
+            NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: UIPasteboard.changedNotification, object: nil)
+            let changedNotification = ["changed", "pasteboard", "apple", "com"].reversed().joined(separator: ".")
+            NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: Notification.Name(changedNotification), object: nil)
+        }
         #if targetEnvironment(simulator)
         return false
         #else
+        if self.didStartPrivateListening { return true }
         let beginListeningSelector = ["Notifications", "Change", "Pasteboard", "To", "Listening", "begin"].reversed().joined()
-        
+
         let className = ["Connection", "Server", "PB"].reversed().joined()
-        
+
         let selector = NSSelectorFromString(beginListeningSelector)
         guard let connectionClass = NSClassFromString(className),
               class_getClassMethod(connectionClass, selector) != nil else {
-            NSLog("Clip: original clipboard monitoring API unavailable.")
+            NSLog("Clip: original clipboard monitoring API unavailable; polling fallback stays on.")
             return false
         }
         let connection = connectionClass as AnyObject
         _ = connection.perform(selector)
-        
-        let changedNotification = ["changed", "pasteboard", "apple", "com"].reversed().joined(separator: ".")
-        NotificationCenter.default.addObserver(self, selector: #selector(PasteboardMonitor.pasteboardDidUpdate), name: Notification.Name(changedNotification), object: nil)
+        self.didStartPrivateListening = true
         return true
         #endif
     }
-    
+
     @objc func pasteboardDidUpdate()
     {
         // Notification callbacks can arrive on different threads. Serialize UI,
@@ -112,6 +144,7 @@ private extension PasteboardMonitor
                 guard now - self.lastEvent >= 0.35 else { return }
             }
             self.lastEvent = now
+            self.lastSeenChangeCount = UIPasteboard.general.changeCount
             self.notificationGeneration += 1
             let generation = self.notificationGeneration
 
@@ -127,6 +160,10 @@ private extension PasteboardMonitor
                     {
                     case .success, .failure(PasteboardError.duplicateItem):
                         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["ClipboardChanged"])
+                    case .failure(PasteboardError.captureUnavailable), .failure(PasteboardError.unsupportedItem):
+                        // Nothing readable to save, or a kind we do not
+                        // save: do not trigger the Shortcuts automation.
+                        break
                     case .failure:
                         guard isBackground, generation == self.notificationGeneration else { return }
                         self.postClipboardChangedNotification(generation: generation)

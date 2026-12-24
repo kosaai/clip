@@ -92,25 +92,27 @@ class LocationManager: NSObject, ObservableObject
     
     func start()
     {
-        switch self.status
-        {
-        case .success: return
-        case .failure, nil: break
-        }
-        
         switch self.locationManager.authorizationStatus
         {
-        case .notDetermined, .authorizedWhenInUse:
-            self.locationManager.requestAlwaysAuthorization()
         case .authorizedAlways:
+            // Idempotent, and restarts updates iOS may have stopped
+            // while the app was suspended. Returning early on a previous
+            // success used to leave the app without keep-alive updates.
             self.locationManager.startUpdatingLocation()
+        case .notDetermined, .authorizedWhenInUse:
+            switch self.status
+            {
+            case .success: return
+            case .failure, nil: break
+            }
+            self.locationManager.requestAlwaysAuthorization()
         case .denied, .restricted:
             self.status = .failure(Error.requiresAlwaysAuthorization)
         @unknown default:
             self.status = .failure(Error.requiresAlwaysAuthorization)
         }
     }
-    
+
     func stop()
     {
         self.locationManager.stopUpdatingLocation()
@@ -152,6 +154,9 @@ extension LocationManager: CLLocationManagerDelegate
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation])
     {
         self.status = .success(())
+        // Each background location wake-up is a chance to notice a copy
+        // even if no pasteboard notification was delivered.
+        ApplicationMonitor.shared.pasteboardMonitor.pollForChanges()
     }
     
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Swift.Error)

@@ -157,10 +157,10 @@ struct SaveClippingIntent: AppIntent
     func perform() async throws -> some IntentResult
     {
         guard !content.isEmpty else { throw PasteboardError.noItem }
-        // The shortcut must use the same database as Clip and its keyboard.
-        guard Bundle.main.sharedAppGroupURL != nil else {
-            throw PasteboardError.sharedStorageUnavailable
-        }
+        // Save even when the shared App Group container is unavailable
+        // after re-signing: this intent runs in the app, so it writes to
+        // the same database the app reads. Refusing here used to make
+        // the Shortcuts automation save nothing at all.
         UserDefaults.shared.registerAppDefaults()
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             DatabaseManager.shared.prepare { preparation in
@@ -215,7 +215,6 @@ struct SaveImageClippingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        guard Bundle.main.sharedAppGroupURL != nil else { throw PasteboardError.sharedStorageUnavailable }
         UserDefaults.shared.registerAppDefaults()
         guard UserDefaults.shared.object(forKey: "clipSaveImages") as? Bool ?? true else { return .result() }
         let data = image.data

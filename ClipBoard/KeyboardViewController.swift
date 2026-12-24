@@ -26,9 +26,11 @@ class KeyboardViewController: UIInputViewController
         
         if DatabaseManager.shared.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty
         {
-            if !self.hasFullAccess || Bundle.main.sharedAppGroupURL == nil
+            if !self.hasFullAccess
             {
                 // Use temporary in-memory store if we don't have full access.
+                // Without a shared App Group container the keyboard keeps
+                // its own persistent store instead of losing every copy.
                 let inMemoryStoreDescription = NSPersistentStoreDescription()
                 inMemoryStoreDescription.type = NSInMemoryStoreType
                 DatabaseManager.shared.persistentContainer.persistentStoreDescriptions = [inMemoryStoreDescription]
@@ -77,7 +79,7 @@ class KeyboardViewController: UIInputViewController
         // the keyboard is a foreground moment where the clipboard can be
         // read. Deduplicated by changeCount, so this is a no-op when the
         // current clipboard was already captured.
-        if self.hasFullAccess, Bundle.main.sharedAppGroupURL != nil {
+        if self.hasFullAccess {
             DatabaseManager.shared.captureCurrentPasteboard(location: nil, isBackgroundAttempt: false) { _ in }
         }
     }

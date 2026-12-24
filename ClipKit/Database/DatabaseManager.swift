@@ -26,6 +26,7 @@ public enum PasteboardError: LocalizedError
     case duplicateItem
     case databaseUnavailable
     case sharedStorageUnavailable
+    case captureUnavailable
     
     public var errorDescription: String? {
         switch self
@@ -36,6 +37,7 @@ public enum PasteboardError: LocalizedError
         case .duplicateItem: return NSLocalizedString("هذا العنصر محفوظ بالفعل.", comment: "")
         case .databaseUnavailable: return NSLocalizedString("قاعدة بيانات الحافظة غير جاهزة.", comment: "")
         case .sharedStorageUnavailable: return NSLocalizedString("التخزين المشترك للحافظة غير متاح. تحقّق من مجموعة التطبيقات والتوقيع.", comment: "")
+        case .captureUnavailable: return NSLocalizedString("لا يوجد محتوى قابل للحفظ في الحافظة الآن.", comment: "")
         }
     }
 }
@@ -70,6 +72,11 @@ public class DatabaseManager
     private let dispatchQueue = DispatchQueue(label: "com.rileytestut.Clip.DatabaseManager")
     private var pendingSaves: [() -> Void] = []
     private var isSavingClipboard = false
+    private var capturingChangeCount: Int?
+    private var captureCompletionHandlers: [(Result<Void, Error>) -> Void] = []
+    private var pendingCaptures: [(CLLocation?, Bool, (Result<Void, Error>) -> Void)] = []
+    private var lastFailedCaptureChangeCount: Int?
+    private var lastFailedCaptureDate: Date?
     
     private var previousHistoryToken: NSPersistentHistoryToken? {
         set {
@@ -275,13 +282,14 @@ public extension DatabaseManager
 
     /// Captures the current pasteboard once per changeCount.
     ///
-    /// The last handled changeCount is persisted in the shared defaults so
-    /// reopening the app or keyboard does not re-read (and re-prompt for)
-    /// a clipboard that was already captured. A failed background attempt
-    /// is not marked handled, because iOS may simply have refused the
-    /// background read; the next foreground/keyboard capture retries it.
-    /// A failed foreground attempt is marked handled so the system paste
-    /// prompt is not shown again for the same copy.
+    /// Only a copy that was actually saved (or is already the latest saved
+    /// item) is marked handled. A failed attempt is never marked handled:
+    /// in the background iOS can refuse the pasteboard read or report an
+    /// empty pasteboard, and marking that changeCount handled used to lose
+    /// the copy for good, because the foreground/keyboard catch-up then
+    /// treated it as already captured. Failed foreground attempts are
+    /// throttled in memory instead, so the system paste prompt is not
+    /// repeated on every activation for the same copy.
     func captureCurrentPasteboard(location: CLLocation?, isBackgroundAttempt: Bool, completionHandler: @escaping (Result<Void, Error>) -> Void)
     {
         guard Thread.isMainThread else {
@@ -289,8 +297,8 @@ public extension DatabaseManager
             return
         }
 
-        // Wait for the store instead of failing (and marking the copy
-        // handled) when capture is requested during launch/keyboard load.
+        // Wait for the store instead of failing when capture is requested
+        // during launch/keyboard load.
         guard !self.persistentContainer.persistentStoreCoordinator.persistentStores.isEmpty else {
             self.prepare { result in
                 DispatchQueue.main.async {
@@ -308,11 +316,38 @@ public extension DatabaseManager
 
         let pasteboard = UIPasteboard.general
         let count = pasteboard.changeCount
+
+        // Coalesce simultaneous captures of the same copy (foreground entry
+        // and becoming active both ask, for example).
+        if self.capturingChangeCount == count {
+            self.captureCompletionHandlers.append(completionHandler)
+            return
+        }
+        if self.capturingChangeCount != nil {
+            // A different copy arrived while saving: queue it instead of
+            // overwriting the in-flight capture's handlers.
+            self.pendingCaptures.append((location, isBackgroundAttempt, completionHandler))
+            return
+        }
+
         let defaults = UserDefaults.shared
         if defaults.object(forKey: "clipLastCapturedChangeCount") as? Int == count,
-           let handledAt = defaults.object(forKey: "clipLastCapturedChangeDate") as? Date,
-           Date().timeIntervalSince(handledAt) < 7 * 24 * 60 * 60 {
-            completionHandler(.failure(PasteboardError.duplicateItem))
+           let handledAt = defaults.object(forKey: "clipLastCapturedChangeDate") as? Date {
+            let age = Date().timeIntervalSince(handledAt)
+            // changeCount can repeat after a restart, so a handled mark
+            // older than the current boot does not prove this copy was
+            // captured.
+            if age >= 0, age < 7 * 24 * 60 * 60, age <= ProcessInfo.processInfo.systemUptime + 60 {
+                completionHandler(.failure(PasteboardError.duplicateItem))
+                return
+            }
+        }
+
+        if !isBackgroundAttempt,
+           self.lastFailedCaptureChangeCount == count,
+           let failedAt = self.lastFailedCaptureDate,
+           Date().timeIntervalSince(failedAt) < 60 {
+            completionHandler(.failure(PasteboardError.captureUnavailable))
             return
         }
 
@@ -322,23 +357,45 @@ public extension DatabaseManager
             defaults.set(Date(), forKey: "clipLastCapturedChangeDate")
         }
 
-        // Our own keyboard/app paste, or an empty pasteboard: nothing to do.
-        guard !pasteboard.contains(pasteboardTypes: [UTI.clipping]),
-              pasteboard.hasStrings || pasteboard.hasImages || pasteboard.hasURLs else {
+        // Our own keyboard/app paste: already in the list, nothing to do.
+        if pasteboard.contains(pasteboardTypes: [UTI.clipping]) {
             markHandled()
-            completionHandler(.failure(PasteboardError.noItem))
+            completionHandler(.failure(PasteboardError.duplicateItem))
             return
         }
 
+        // Empty or unsupported metadata. In the background this can also
+        // mean iOS would not let us look, so it must not mark the copy
+        // handled and must not trigger the Shortcuts fallback.
+        guard pasteboard.hasStrings || pasteboard.hasImages || pasteboard.hasURLs else {
+            completionHandler(.failure(PasteboardError.captureUnavailable))
+            return
+        }
+
+        self.capturingChangeCount = count
+        self.captureCompletionHandlers = [completionHandler]
         self.savePasteboard(location: location) { result in
-            switch result
-            {
-            case .success, .failure(PasteboardError.duplicateItem), .failure(PasteboardError.unsupportedItem):
-                markHandled()
-            case .failure:
-                if !isBackgroundAttempt { markHandled() }
+            DispatchQueue.main.async {
+                let handlers = self.captureCompletionHandlers
+                self.captureCompletionHandlers = []
+                self.capturingChangeCount = nil
+                switch result
+                {
+                case .success, .failure(PasteboardError.duplicateItem):
+                    markHandled()
+                    self.lastFailedCaptureChangeCount = nil
+                    self.lastFailedCaptureDate = nil
+                case .failure:
+                    // Not handled: the next foreground, keyboard or
+                    // Shortcuts capture can still save this copy.
+                    self.lastFailedCaptureChangeCount = count
+                    self.lastFailedCaptureDate = Date()
+                }
+                handlers.forEach { $0(result) }
+                let pending = self.pendingCaptures
+                self.pendingCaptures = []
+                pending.forEach { self.captureCurrentPasteboard(location: $0.0, isBackgroundAttempt: $0.1, completionHandler: $0.2) }
             }
-            completionHandler(result)
         }
     }
 
