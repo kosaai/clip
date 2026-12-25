@@ -143,14 +143,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate
 struct SaveClippingIntent: AppIntent
 {
     static var title: LocalizedStringResource = "حفظ مقطع"
-    static var description = IntentDescription("احفظ النص من الاختصارات في \u{2066}Keep\u{2069} دون فتح التطبيق.")
+    static var description = IntentDescription("احفظ النص من الاختصارات في Keep دون فتح التطبيق.")
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "المحتوى")
     var content: String
 
     static var parameterSummary: some ParameterSummary {
-        Summary("حفظ \(\.$content) في \u{2066}Keep\u{2069}")
+        Summary("حفظ \(\.$content) في Keep")
     }
 
     @MainActor
@@ -210,7 +210,7 @@ struct SaveImageClippingIntent: AppIntent {
     var image: IntentFile
 
     static var parameterSummary: some ParameterSummary {
-        Summary("حفظ الصورة \(\.$image) في \u{2066}Keep\u{2069}")
+        Summary("حفظ الصورة \(\.$image) في Keep")
     }
 
     @MainActor
